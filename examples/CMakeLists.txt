@@ -160,6 +160,38 @@ serval_add_rom(life SOURCES life/main.c life/life_rules.c life/life_save.c life/
                TITLE "LIFE" GAME_CODE "SVLF")
 target_link_libraries(life PRIVATE serval_warnings)
 
+# NIGHT PROWL, a horde survival game: a portable core (every number: the
+# upgrades, the foes, the night's waves, the records; tested on the host in
+# tests/) and the GBA side (the horde and its grid, the weapons, the screens,
+# the art, the sound).
+serval_add_rom(survivors SOURCES survivors/main.c survivors/prowl_rules.c survivors/game.c
+               survivors/player.c survivors/foes.c survivors/weapons.c survivors/drops.c
+               survivors/art.c survivors/sound.c
+               TITLE "NIGHT PROWL" GAME_CODE "SVNP")
+target_link_libraries(survivors PRIVATE serval_warnings)
+
+# VOXEL VALLEY, a flight over a height-mapped landscape on the pixel surface.
+# Its terrain is made in Blender (voxel/terrain/terrain.blend) and baked by
+# voxel/terrain/bake.py into two pictures, committed, which
+# tools/make-voxel-terrain.py turns into voxel_terrain.c at build time: the
+# cells, the colors, the fog.
+serval_add_rom(voxel SOURCES voxel/main.c voxel/game.c voxel/view.c voxel/hud.c
+               "${CMAKE_CURRENT_BINARY_DIR}/voxel_terrain.c"
+               TITLE "VOXEL VALLEY" GAME_CODE "SVVX")
+target_link_libraries(voxel PRIVATE serval_warnings)
+target_include_directories(voxel PRIVATE voxel)
+add_custom_command(
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/voxel_terrain.c"
+    COMMAND "${SERVAL_PYTHON_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/make-voxel-terrain.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/voxel/terrain/height.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/voxel/terrain/color.png"
+            "${CMAKE_CURRENT_BINARY_DIR}/voxel_terrain.c"
+    DEPENDS "${PROJECT_SOURCE_DIR}/tools/make-voxel-terrain.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/voxel/terrain/height.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/voxel/terrain/color.png"
+    COMMENT "Making Voxel Valley's terrain"
+    VERBATIM)
+
 # Headless benchmark: the same game run by bench.c instead of main.c.
 serval_add_rom(bunnymark_bench SOURCES bunnymark/bench.c bunnymark/bunnymark.c
                TITLE "BUNNYBENCH" GAME_CODE "SVBB")
@@ -177,4 +209,6 @@ if(COMMAND serval_add_rom_checks)
     serval_add_rom_checks(boardgames)
     serval_add_rom_checks(den)
     serval_add_rom_checks(life)
+    serval_add_rom_checks(voxel)
+    serval_add_rom_checks(survivors)
 endif()

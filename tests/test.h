@@ -88,5 +88,7 @@ extern const TestSuite boardgames_tests;
 extern const TestSuite den_tests;
 // life: the Game of Life example's rules and save (examples/life/life_rules.c)
 extern const TestSuite life_tests;
+// survivors: Night Prowl's numbers (examples/survivors/prowl_rules.c)
+extern const TestSuite survivors_tests;
 
 #endif // SERVAL_TEST_H

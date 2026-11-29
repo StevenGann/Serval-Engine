@@ -89,6 +89,8 @@ For scale, on the GBA (release build, measured with `frame_cpu_permille()`): the
 
 The [`life`](../examples/life/main.c) example (Conway's Game of Life) uses the surface the other way round: its picture is its state. Its world of 120 x 80 cells is the page's top-left corner, a byte per cell whose value is at once the cell's state and its color number (empty, a fading trail, alive at an age), so the step reads the old generation and writes the new one into RAM and into the page in the same pass, in words, and the palette does the rest. The transform stretches the corner 2x to fill the screen, or 4x about the cursor with an eased zoom, at no CPU cost; its text is sprites. A generation costs it 160,000 cycles for a sparse world and 330,000 for a fresh random soup (its step in IWRAM as ARM code), so, like the raycaster, it splits a generation over two frames unless the last one says the next will fit in one.
 
+The [`voxel`](../examples/voxel/main.c) example draws a second kind of 3D on it, a landscape from a height map and a color map: the raycaster's layout (120 columns on their side, a column a surface row, drawn in fast RAM and copied in words) with a different renderer, which shows the split the surface was designed for. Its sky is not drawn: the pixels above the land are color 0, and the backdrop behind them is a gradient set with `raster_backdrop()`, so 160 sky colors cost none of the 256 and no CPU time. Its pictures take two to four frames (500,000 to 970,000 cycles by the detail chosen).
+
 ## Hardware (GBA)
 
 - **`DISPCNT`:** mode 4, background 2 on, backgrounds 0, 1 and 3 off, and bit 4 selecting the page; written at `surface_begin()` and at every `frame_end()` while the surface is on (so the map module's last write for a layer unloaded just before can't hide the surface). The other bits (sprites, their mapping, forced blank, windows, "H-Blank interval free") are kept. `surface_end()` sets mode 0 with every background off.
@@ -116,4 +118,4 @@ Each of these is the game's, on purpose; each could be added later, as new funct
 
 - `tests/rom/surface_tests.c` (the test ROM, last, since it overwrites the other suites' VRAM): the mode switch and the display bits it keeps, the flip and the transform landing in VBlank and not before, clamping, colors through the shadow palette and their refusals, sprite groups loading from tile 512 and from 0 again afterwards, the text layer off and restored, maps and the surface refusing each other, the splash skipped, every call ignored while off; and the costs above.
 - `tests/web_ppu_tests.c` (host): the web renderer's mode 4 under the transforms the header documents.
-- The `raycaster` and `life` examples, checked on the GBA and the web with the capture tools ([development.md](development.md)).
+- The `raycaster`, `life` and `voxel` examples, checked on the GBA and the web with the capture tools ([development.md](development.md)).

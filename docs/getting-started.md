@@ -16,7 +16,8 @@ cmake --build --preset gba-debug
 # -> build/gba-debug/examples/hello.gba, bunnymark.gba, pong.gba, asteroids.gba,
 #    breakout.gba, platformer.gba, shmup.gba, blackjack.gba, fireflies.gba,
 #    effects.gba, jukebox.gba, raycaster.gba, servle.gba, racer.gba,
-#    rhythm.gba, boardgames.gba, den.gba, life.gba
+#    rhythm.gba, boardgames.gba, den.gba, life.gba, voxel.gba,
+#    survivors.gba
 #    (and bunnymark_bench.gba, the benchmark)
 ```
 
@@ -41,6 +42,8 @@ Open a `.gba` file in [mGBA](https://mgba.io/) (or any GBA emulator, or a flash 
 | [`boardgames`](../examples/boardgames/main.c) | A game whose work is a search: one alpha-beta search for chess and checkers, driven through a table of functions per game, with its tree on a stack of its own so that it thinks a little each frame (`search_pace()` sizes the work from the last frame's `frame_cpu_cycles()`) while the board stays alive; portable game rules tested on the host, hot code in IWRAM, a board built from metatiles and sprites at boot, a saved game kept as one byte a move (`save.h`), PSG sound |
 | [`den`](../examples/den/main.c) | A game that lives by the cartridge's clock ([rtc.md](rtc.md)): the time away read at boot and lived minute by minute by a host-tested core, a clock gone back or reset handled, a pet that grows, sleeps by the hour and can die, three mini-games, art drawn ahead of time by a host program |
 | [`life`](../examples/life/main.c) | The pixel surface as a game's state ([surface.md](surface.md)): Conway's Game of Life, a byte of the page per cell, stepped in words from IWRAM and split over two frames when it would not fit in one, the transform for an eased zoom, text in sprites of its own font, painting and stamps, a save of the world a bit per cell |
+| [`voxel`](../examples/voxel/main.c) | The pixel surface for a landscape ([surface.md](surface.md)): a height map and a color map drawn column by column from IWRAM, pictures that take two to four frames with the flight stepped by the time they took, fog as a color table, the sky as a backdrop gradient (`raster_backdrop`), terrain made in Blender and turned into ROM data at build time |
+| [`survivors`](../examples/survivors/main.c) | A crowd on the fixed pools: a budget of entities per kind and what happens past each cap, `ecs_gather` lists walked instead of the whole pool, a grid of cells for "what is near", steering spread over eight frames, sprites drawn by hand beside the ECS's, an endless repeating layer under a free camera, layers taking turns on one background (HUD, menu panel, logo), a game's numbers kept in one portable file with host tests |
 
 Use the `gba-debug` preset while developing: debug builds report API misuse in mGBA's log (*Tools > View Logs*) as `serval: ...` warnings ([core-api.md](core-api.md#debug-builds-report-misuse)).
 

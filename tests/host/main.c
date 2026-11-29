@@ -47,6 +47,7 @@ int main(void) {
         &boardgames_tests,    // boardgames: search, evaluations, match
         &den_tests,           // den: the pet's life
         &life_tests,          // life: the rules, the step, the save
+        &survivors_tests,     // survivors: upgrades, foes, waves, records
     };
     return test_run(suites, sizeof(suites) / sizeof(suites[0])) ? 1 : 0;
 }
