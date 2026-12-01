@@ -133,10 +133,14 @@ static u32 per_body(int settle, FIXED vx) {
     return best / BODIES;
 }
 
-static u32 flat_cost(const Metatile* metatiles, u16 count) {
+// `changes` cells of the top row, which no body comes near, are changed with
+// map_set_cell() first.
+static u32 flat_cost(const Metatile* metatiles, u16 count, int changes) {
     reset();
     build_flat();
     load(metatiles, count);
+    for (int k = 0; k < changes; k++)
+        map_set_cell(k, 0, SOLID);
     for (int k = 0; k < BODIES; k++)
         make_body(40 + k * 32, (MAP_H - 1) * 16 - 15);
     return per_body(2, FX_ONE * 3 / 2);
@@ -174,8 +178,9 @@ static u32 ladder_cost(void) {
 }
 
 static void map_movement_costs(void) {
-    u32 flat = flat_cost(flat_metatiles, 2);
-    u32 flat_with_slopes = flat_cost(all_metatiles, METATILES);
+    u32 flat = flat_cost(flat_metatiles, 2, 0);
+    u32 flat_changed = flat_cost(flat_metatiles, 2, 30);
+    u32 flat_with_slopes = flat_cost(all_metatiles, METATILES, 0);
     u32 slope_45 = slope_cost(build_45, 16);
     u32 slope_1_2 = slope_cost(build_1_2, 8);
     u32 ladders = ladder_cost();
@@ -185,11 +190,17 @@ static void map_movement_costs(void) {
     debug_log(text_format("map movement per body: 45-degree slope %u cycles, 1:2 slope %u, "
                           "climbing a ladder %u",
                           slope_45, slope_1_2, ladders));
-    // Release build: about 1,480, 2,900, 3,400, 3,100 and 1,600 (the
-    // ECS_FOR_EACH over 128 slots is about 640 of each). Before ladders and
-    // slopes, flat ground cost 1,554 (this test on 35d361c): no more now.
+    debug_log(text_format("map movement per body: flat ground, 30 cells changed elsewhere %u",
+                          flat_changed));
+    // Release build: about 1,090, 2,460, 2,990, 2,690 and 1,100 (finding the
+    // bodies among the 128 slots is about 70 of each; as the system's own
+    // loop it was 640). Before ladders and slopes, flat ground cost 1,554
+    // (this test on 35d361c): no more now.
     CHECK_TIMING(flat < 1554);
     CHECK_TIMING(flat_with_slopes < 3500 && slope_45 < 3500 && slope_1_2 < 3500);
+    // Changed cells that the bodies' cells share no row with cost a lookup
+    // two tests (about 1,200 a body); scanning the list for each cost 1,790.
+    CHECK_TIMING(flat_changed < 1554);
     CHECK_TIMING(ladders < 2000);
     reset();
     physics_set_gravity(0, 0);

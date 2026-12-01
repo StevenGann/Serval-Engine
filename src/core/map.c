@@ -138,8 +138,25 @@ void map_set_scroll(u32 bg, int x, int y) {
     serval_map_offset_y[bg] = y;
 }
 
+// Which rows and columns hold a change, a bit for each row's and column's low
+// five bits. A lookup of a cell in none of them, nearly every one, skips the
+// list: scanning it cost every collision lookup about 22 cycles per change,
+// 1,400 with the list full, and map bodies look up several cells a frame.
+static u32 change_rows, change_cols;
+
+static void note_changes(void) {
+    u32 rows = 0, cols = 0;
+    for (u32 k = 0; k < serval_map_change_count; k++) {
+        rows |= 1u << (serval_map_changes[k].my & 31);
+        cols |= 1u << (serval_map_changes[k].mx & 31);
+    }
+    change_rows = rows;
+    change_cols = cols;
+}
+
 static void forget_changes(void) {
     serval_map_change_count = 0;
+    note_changes();
     serval_map_redraw_count = 0;
     serval_map_redraw_all = false;
 }
@@ -268,6 +285,8 @@ void map_unload(u32 bg) {
 }
 
 u32 serval_map_cell_in(const MapLayer* layer, u32 mx, u32 my) {
+    if (!((change_rows >> (my & 31)) & (change_cols >> (mx & 31)) & 1))
+        return layer->cells[my * layer->width + mx];
     for (u32 k = 0; k < serval_map_change_count; k++) {
         if (serval_map_changes[k].mx == mx && serval_map_changes[k].my == my)
             return serval_map_changes[k].cell;
@@ -326,6 +345,7 @@ void map_set_cell(int mx, int my, u16 metatile) {
         serval_map_changes[serval_map_change_count++] =
             (MapChange){(u16)mx, (u16)my, (u16)metatile};
     }
+    note_changes();
 
     if (serval_map_redraw_count < MAP_MAX_CHANGES)
         serval_map_redraw[serval_map_redraw_count++] = (MapChange){(u16)mx, (u16)my, 0};
