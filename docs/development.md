@@ -224,7 +224,7 @@ Planned API has a compile-time check of its own, CTest `planned_api` ([below](#p
 
 ```sh
 tools/bench.sh            # optional preset argument, default gba-release
-# bunnymark: 128 bunnies, 600 frames: avg 73360 cycles (26.1%), peak 77491 (gba-release)
+# bunnymark: 128 bunnies, 600 frames: avg 66506 cycles (23.6%), peak 70497 (gba-release)
 ```
 
 The result is deterministic for a given build, so any change in the number comes from the code. `tools/bench.sh gba-debug` runs the unoptimized build (-O0): avg 266,094 cycles (94.7%), peak 308,729, at `393c36f`, so a debug build of a game as busy as bunnymark drops frames at its peaks. When bunnymark itself changes, the workload changes: record a new baseline row and say so. CI runs it in every run of its GBA job and shows the result in the job summary. For a performance change, run it before and after and put both numbers in the commit message.
