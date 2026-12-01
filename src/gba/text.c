@@ -177,14 +177,16 @@ void serval_text_deactivate(void) {
 
 // Writes s from column col of a row, keeping to columns lo to hi - 1. `base`
 // plus a character is its map entry: palette bank and the style's tile for
-// the glyph. Inlined, so text_print's copy (print) has the limits as
-// constants.
-static inline __attribute__((always_inline)) void print_within(int col, int row, const char* s,
-                                                               int lo, int hi, u32 base) {
+// the glyph. Returns the column after the last character, hi if the string
+// goes on past it or nothing can be printed (no layer, no such row), which
+// text_print_line blanks the row from. Inlined, so text_print's copy (print)
+// has the limits as constants.
+static inline __attribute__((always_inline)) int print_within(int col, int row, const char* s,
+                                                              int lo, int hi, u32 base) {
     if (__builtin_expect(!ready, 0) && !text_init())
-        return;
+        return hi;
     if (row < 0 || row >= TEXT_ROWS)
-        return;
+        return hi;
     SCR_ENTRY* map = &se_mem[TEXT_SCREENBLOCK][row * 32];
     for (; *s && col < hi; s++, col++) {
         if (col < lo)
@@ -196,14 +198,15 @@ static inline __attribute__((always_inline)) void print_within(int col, int row,
             c = '?';
         map[col] = (SCR_ENTRY)(base + c);
     }
+    return col;
 }
 
 static u32 entry_base(u32 palbank, u32 n) {
     return SE_PALBANK(palbank) + n * GLYPH_COUNT - FIRST_GLYPH;
 }
 
-static __attribute__((noinline)) void print(int col, int row, const char* s, u32 base) {
-    print_within(col, row, s, 0, TEXT_COLS, base);
+static __attribute__((noinline)) int print(int col, int row, const char* s, u32 base) {
+    return print_within(col, row, s, 0, TEXT_COLS, base);
 }
 
 // A string to print: NULL is refused (nothing changes, not even the layer's
@@ -252,12 +255,11 @@ static inline void blank(int row, int lo, int hi) {
 void text_print_line(int col, int row, const char* s) {
     if (!valid_string("text_print_line", s))
         return;
-    print(col, row, s, entry_base(TEXT_PALBANK, style));
+    // The rest of the row starts where the string ended, which print() knows:
+    // measuring the string again cost as much as half of printing it.
+    int end = print(col, row, s, entry_base(TEXT_PALBANK, style));
     if (__builtin_expect(!ready, 0)) // surface: no layer to blank the row's rest on, either
         return;
-    int end = col;
-    while (*s++)
-        end++;
     blank(row, end, TEXT_COLS);
 }
 
