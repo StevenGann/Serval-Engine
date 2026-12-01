@@ -52,6 +52,7 @@ extern const TestSuite rtc_tests; // the real-time clock
 extern const TestSuite input_tests;
 extern const TestSuite path_tests;
 extern const TestSuite vm_tests;
+extern const TestSuite vm_plain_ops_begin, vm_plain_ops_end; // vm_tests again, plain
 extern const TestSuite splash_logic_tests;
 extern const TestSuite color_tests;
 extern const TestSuite lz77_tests; // lz77: the loaders' check of LZ77 data

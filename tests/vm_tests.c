@@ -6910,6 +6910,199 @@ static void runs_are_deterministic(void) {
     CHECK(first[0] >= 6 && first[1] != 0 && first[2] != 0); // it did something
 }
 
+// --- The fast ops against the interpreter's own ------------------------------
+
+// A random program's pieces come from a generator of their own, so that the
+// programs are the same in every build and whatever ran before.
+static u32 fuzz_state;
+
+static u32 fuzz(u32 n) {
+    fuzz_state ^= fuzz_state << 13;
+    fuzz_state ^= fuzz_state >> 17;
+    fuzz_state ^= fuzz_state << 5;
+    return (fuzz_state >> 4) % n;
+}
+
+static s32 fuzz_value(void) {
+    switch (fuzz(4)) {
+    case 0:
+        return (s32)fuzz(5) - 2; // -2 to 2: zeros for the jumps and divisions
+    case 1:
+        return (s32)fuzz(256) - 128;
+    case 2:
+        return (s32)fuzz(65536) - 32768;
+    default:
+        return (s32)(fuzz_state * 2654435761u);
+    }
+}
+
+static u32 fuzz_prop(void) {
+    switch (fuzz(8)) {
+    case 0:
+        return fuzz(256); // any operand: no such property, mostly
+    case 1:
+    case 2:
+        return VM_P_FIELD(fuzz(VM_FIELDS));
+    default:
+        return fuzz(VM_P_COUNT);
+    }
+}
+
+enum { FUZZ_LABELS = 6, FUZZ_FUNCTION = FUZZ_LABELS, FUZZ_UNITS = 56, FUZZ_JUMPS = 24 };
+
+// One piece of a random program: an op with its operand, or a few that
+// belong together. An entity's handle never reaches a global or a property
+// (its generation differs from run to run): SELF is followed by the GETP or
+// SETP that takes it. `jumps`: the piece may jump or call (to the labels).
+static void fuzz_unit(bool jumps, u32* jumped) {
+    static const u8 plain[] = {
+        VM_OP_NOP,   VM_OP_DUP,  VM_OP_DROP, VM_OP_SWAP,  VM_OP_ADD,   VM_OP_SUB,  VM_OP_MUL,
+        VM_OP_DIV,   VM_OP_MOD,  VM_OP_NEG,  VM_OP_FXMUL, VM_OP_FXDIV, VM_OP_AND,  VM_OP_OR,
+        VM_OP_XOR,   VM_OP_BNOT, VM_OP_SHL,  VM_OP_SHR,   VM_OP_LNOT,  VM_OP_LSH,  VM_OP_EQ,
+        VM_OP_NE,    VM_OP_LT,   VM_OP_LE,   VM_OP_GT,    VM_OP_GE,    VM_OP_IDIV, VM_OP_IMOD,
+        VM_OP_OTHER, VM_OP_ADD,  VM_OP_SUB,  VM_OP_LT,    VM_OP_GT,    VM_OP_EQ,   VM_OP_DUP,
+    };
+    switch (fuzz(16)) {
+    case 0:
+    case 1:
+    case 2:
+        push(fuzz_value());
+        break;
+    case 3:
+        push32(fuzz_value());
+        break;
+    case 4:
+        ldg(fuzz(8));
+        break;
+    case 5:
+        stg(fuzz(8));
+        break;
+    case 6:
+        ldl(fuzz(6)); // the frames have fewer locals, sometimes
+        break;
+    case 7:
+        stl(fuzz(6));
+        break;
+    case 8:
+        op(VM_OP_SELF);
+        getp(fuzz_prop());
+        break;
+    case 9:
+        op(VM_OP_SELF);
+        if (fuzz(2))
+            op(VM_OP_SWAP); // the value: what the stack held
+        else
+            push(fuzz_value());
+        setp(fuzz_prop());
+        break;
+    case 10:
+        if (fuzz(4) == 0) { // no entity's cell
+            push8((s32)fuzz(256) - 128);
+            getp(fuzz_prop());
+            break;
+        }
+        if (jumps && *jumped < FUZZ_JUMPS) {
+            ++*jumped;
+            push(fuzz_value()); // arguments, or not
+            push(fuzz_value());
+            call(FUZZ_FUNCTION);
+            break;
+        }
+        op(VM_OP_NOP);
+        break;
+    case 11:
+    case 12:
+        if (jumps && *jumped < FUZZ_JUMPS) {
+            static const u8 kinds[] = {VM_OP_JZ, VM_OP_JNZ, VM_OP_JZ, VM_OP_JMP};
+            ++*jumped;
+            jump(kinds[fuzz(4)], fuzz(FUZZ_LABELS));
+            break;
+        }
+        push(fuzz_value());
+        break;
+    default:
+        op(plain[fuzz(sizeof plain)]);
+        break;
+    }
+}
+
+// Builds the random program of `seed`, attaches an entity to it and runs
+// three frames, with the fast ops or without; returns a checksum of all that
+// a script can leave behind: the globals, the entity's properties and
+// fields, the ops each frame ran, whether anything still waits, and the
+// warnings.
+static u32 fuzz_run(u32 seed, bool plain_ops) {
+    fuzz_state = seed * 2654435761u + 1;
+    reset();
+    blob_begin(1, 0, GLOBALS);
+    object(0, C_POS | C_VEL | C_SPR | C_BODY | C_ANIM, 0);
+    handler(0, VM_EV_CREATE);
+    u32 at[FUZZ_LABELS];
+    for (u32 l = 0; l < FUZZ_LABELS; l++)
+        at[l] = fuzz(FUZZ_UNITS);
+    u32 jumped = 0;
+    enter(0, fuzz(5));
+    for (u32 k = 0; k < FUZZ_UNITS; k++) {
+        for (u32 l = 0; l < FUZZ_LABELS; l++) {
+            if (at[l] == k)
+                label(l);
+        }
+        fuzz_unit(true, &jumped);
+    }
+    op(VM_OP_HALT);
+    label(FUZZ_FUNCTION);
+    if (fuzz(8)) // (a function without ENTER, sometimes)
+        enter(fuzz(4), fuzz(4));
+    for (u32 k = fuzz(8); k > 0; k--)
+        fuzz_unit(false, &jumped);
+    op(fuzz(2) ? VM_OP_RETV : VM_OP_RET);
+    if (!load())
+        return 0;
+    u32 warnings = debug_warning_count();
+    bool plain_before = serval_vm_plain_ops; // (the suite's second pass runs with it set)
+    serval_vm_plain_ops = plain_ops;
+    Entity e = entity_create(C_POS | C_VEL | C_SPR | C_BODY | C_ANIM);
+    vm_attach(e, 0);
+    u32 sum = 2166136261u;
+#define FUZZ_MIX(value) sum = (sum ^ (u32)(value)) * 16777619u
+    for (u32 f = 0; f < 3; f++) {
+        vm_step();
+        FUZZ_MIX(vm_ops_this_frame());
+        vm_events();
+    }
+    serval_vm_plain_ops = plain_before;
+    for (u16 g = 0; g < GLOBALS; g++)
+        FUZZ_MIX(vm_global(g));
+    for (u32 prop = 0; prop < VM_P_COUNT; prop++)
+        FUZZ_MIX(vm_prop(e, prop));
+    for (u32 n = 0; n < VM_FIELDS; n++)
+        FUZZ_MIX(vm_prop(e, VM_P_FIELD(n)));
+    FUZZ_MIX(vm_idle());
+    FUZZ_MIX(debug_warning_count() - warnings);
+#undef FUZZ_MIX
+    return sum;
+}
+
+// vm.md "Implementation notes": the common ops have a second implementation,
+// fast_ops(), which must do exactly what the interpreter's own does and
+// leave it everything else, faults included. Random programs of every op
+// that isn't an engine call or a wait (jumps and loops, calls with too few
+// arguments, locals outside the frame, properties that don't exist, stack
+// faults, divisions by zero, the op budget) end the same either way.
+static void fast_ops_agree_with_the_plain_interpreter(void) {
+    u32 differ = 0, varied = 0, last = 0;
+    for (u32 seed = 1; seed <= 300; seed++) {
+        u32 plain_sum = fuzz_run(seed, true);
+        u32 fast_sum = fuzz_run(seed, false);
+        differ += plain_sum != fast_sum;
+        varied += plain_sum != last;
+        last = plain_sum;
+    }
+    CHECK(differ == 0);
+    CHECK(varied > 250); // the programs do different things
+    reset();
+}
+
 // --- Debug ops ---------------------------------------------------------------
 
 // vm.md "Debug", "Exact semantics: Debug ops": BRK logs and goes on; TRACE
@@ -7104,5 +7297,23 @@ TEST_SUITE(
     {"collide_never_fills_the_queue", collide_never_fills_the_queue},
     {"vm_collide_limits_and_lifetime", vm_collide_limits_and_lifetime},
     {"runs_are_deterministic", runs_are_deterministic},
+    {"fast_ops_agree_with_the_plain_interpreter", fast_ops_agree_with_the_plain_interpreter},
     {"debug_ops_log_and_continue", debug_ops_log_and_continue},
     {"unload_stops_everything", unload_stops_everything});
+
+// The suite runs twice (tests/host/main.c, tests/rom/main.c): as built, with
+// the fast ops where the build has them (host and web builds, and a ROM made
+// with VM_IWRAM, as the test ROM is), and between these two with every op in
+// the interpreter's own loop, as in a ROM made without.
+static void without_the_fast_ops(void) {
+    serval_vm_plain_ops = true;
+}
+
+static void with_the_fast_ops_again(void) {
+    serval_vm_plain_ops = false;
+}
+
+TEST_SUITE(vm_plain_ops_begin, "vm: the suite again, without the fast ops",
+           {"without_the_fast_ops", without_the_fast_ops});
+TEST_SUITE(vm_plain_ops_end, "vm: the fast ops again",
+           {"with_the_fast_ops_again", with_the_fast_ops_again});

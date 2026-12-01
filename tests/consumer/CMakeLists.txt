@@ -16,7 +16,9 @@ if(NOT EXISTS "${SERVAL_ENGINE_DIR}/serval.json")
 endif()
 add_subdirectory("${SERVAL_ENGINE_DIR}" serval-engine)
 
-serval_add_rom(consumer SOURCES main.c TITLE "CONSUMER" GAME_CODE "SVCO")
+# (VM_IWRAM: its script's common ops run from IWRAM, the object for which the
+# release archive must build.)
+serval_add_rom(consumer SOURCES main.c TITLE "CONSUMER" GAME_CODE "SVCO" VM_IWRAM)
 # A script in the Lua subset, compiled and assembled at build time into
 # consumer_script.c and .h.
 serval_add_script(consumer consumer.lua)

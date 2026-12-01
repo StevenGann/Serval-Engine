@@ -153,7 +153,8 @@ if(SERVAL_TARGET_GBA)
                 rom/rtc_tests.c # the real-time clock: the cartridge's GPIO driver
                 rom/compat_tonc_first.c rom/compat_serval_first.c
         TITLE "SERVAL TESTS"
-        GAME_CODE "SVTS")
+        GAME_CODE "SVTS"
+        VM_IWRAM) # the VM's fast ops, as ARM code in IWRAM: vm_tests runs with and without
     target_link_libraries(serval_tests PRIVATE serval_test_harness serval_warnings)
     # lz77: the loaders against plain tiles: the tests' sprite and the
     # platformer's castle tileset and dragon, packed at build time
@@ -351,6 +352,16 @@ if(SERVAL_TARGET_GBA)
 
     # script benchmark: scriptmark_bench and fireflies_bench (tools/bench.sh)
     add_subdirectory(bench)
+    # VM_IWRAM: the VM's fast ops are linked into the ROM that asks for them
+    # and into no other (rom/check-vm-iwram.cmake reads the maps): the same
+    # benchmark made both ways.
+    set(vm_iwram_roms scriptmark_bench scriptmark_iwram_bench)
+    set(vm_iwram_fast_ops off on)
+    foreach(rom fast_ops IN ZIP_LISTS vm_iwram_roms vm_iwram_fast_ops)
+        add_test(NAME vm_iwram_link_${rom}
+            COMMAND "${CMAKE_COMMAND}" "-DMAP=$<TARGET_FILE_DIR:${rom}>/${rom}.map"
+                    -DFAST_OPS=${fast_ops} -P "${CMAKE_CURRENT_SOURCE_DIR}/rom/check-vm-iwram.cmake")
+    endforeach()
 
     # serval_add_rom()'s TITLE and GAME_CODE with every printable ASCII
     # character, spaces at either end, and text that means something to

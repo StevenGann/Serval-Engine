@@ -28,6 +28,9 @@ int main(void) {
         &input_tests,
         &path_tests,
         &vm_tests,
+        &vm_plain_ops_begin, // the fast ops: the suite again without them
+        &vm_tests,
+        &vm_plain_ops_end,
         &splash_logic_tests,
         &color_tests,
         &planned_audio_tests,

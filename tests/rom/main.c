@@ -68,6 +68,9 @@ int main(void) {
         &gba_ecs_cost_tests,
         &gba_map_movement_cost_tests, // ladders and slopes: their cost
         &vm_tests,
+        &vm_plain_ops_begin, // the fast ops: the suite again without them
+        &vm_tests,
+        &vm_plain_ops_end,
         &gba_vm_tests,
         &gba_raster_tests,       // raster:
         &gba_sprite_tiles_tests, // sprite tiles: runtime sprite tiles

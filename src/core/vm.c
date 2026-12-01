@@ -60,7 +60,7 @@ typedef struct {
     u8 base;         // the activation's floor: 0, or the sp of the behaviour beneath
 } Registers;
 
-typedef struct {
+typedef struct ServalVmContext {
     Registers r;
     Registers below;       // the waiting behaviour's, while `stacked`
     Entity self;           // bound entity, or ENTITY_NONE for a thread (vm_start)
@@ -670,6 +670,74 @@ static bool read_only_refused(u32 prop, PropUser user) {
     return true;
 }
 
+// Where each engine property lives and how wide it is: the pool's array and
+// its element type, taken from the array itself. PROP_SPECIAL: not an array
+// element (get_prop and set_prop say what it is).
+enum { PROP_S32, PROP_U16, PROP_S16, PROP_U8, PROP_S8, PROP_SPECIAL };
+typedef struct {
+    void* pool;
+    u8 kind;
+} PropPool;
+#define POOL(array)                                                                                \
+    {array,                                                                                        \
+     _Generic((array)[0], s32: PROP_S32, u16: PROP_U16, s16: PROP_S16, u8: PROP_U8, s8: PROP_S8)}
+static const PropPool prop_pool[VM_P_COUNT] = {
+    [VM_P_X] = POOL(pos_x),
+    [VM_P_Y] = POOL(pos_y),
+    [VM_P_VX] = POOL(vel_x),
+    [VM_P_VY] = POOL(vel_y),
+    [VM_P_SPR] = POOL(spr_id),
+    [VM_P_FRAME] = POOL(spr_frame),
+    [VM_P_FLAGS] = POOL(spr_flags),
+    [VM_P_ANGLE] = POOL(spr_angle),
+    [VM_P_DEPTH] = POOL(spr_depth),
+    [VM_P_SCALE] = POOL(spr_scale),
+    [VM_P_BODY_W] = POOL(body_w),
+    [VM_P_BODY_H] = POOL(body_h),
+    [VM_P_TAGS] = {NULL, PROP_SPECIAL},
+    [VM_P_ANIM_TIME] = POOL(spr_anim_time),
+    [VM_P_ANIM_STEP] = POOL(spr_anim_step),
+    [VM_P_BODY_BOUNCE] = POOL(body_bounce),
+    [VM_P_BODY_FRICTION] = POOL(body_friction),
+    [VM_P_BODY_MAX_FALL] = POOL(body_max_fall),
+    [VM_P_BODY_GRAVITY] = POOL(body_gravity),
+    [VM_P_BODY_CONTACT] = POOL(body_contact),
+    [VM_P_OBJECT] = {NULL, PROP_SPECIAL},
+};
+#undef POOL
+
+// Element i of a pool, as a cell; and a cell stored there, truncated to the
+// element's type.
+static inline __attribute__((always_inline)) s32 pool_read(const PropPool* p, u32 i) {
+    switch (p->kind) {
+    case PROP_S32:
+        return ((const s32*)p->pool)[i];
+    case PROP_U16:
+        return ((const u16*)p->pool)[i];
+    case PROP_S16:
+        return ((const s16*)p->pool)[i];
+    case PROP_U8:
+        return ((const u8*)p->pool)[i];
+    default:
+        return ((const s8*)p->pool)[i];
+    }
+}
+
+static inline __attribute__((always_inline)) void pool_write(const PropPool* p, u32 i, s32 value) {
+    switch (p->kind) {
+    case PROP_S32:
+        ((s32*)p->pool)[i] = value;
+        break;
+    case PROP_U16:
+    case PROP_S16:
+        ((u16*)p->pool)[i] = (u16)value;
+        break;
+    default:
+        ((u8*)p->pool)[i] = (u8)value;
+        break;
+    }
+}
+
 static s32 get_prop(u32 i, u32 prop) {
     switch (prop) {
     case VM_P_X:
@@ -1237,11 +1305,317 @@ static s32 floored(u32 op, s32 a, s32 b) {
 
 // --- Interpreter -------------------------------------------------------------
 
+// The common ops, as ARM code in IWRAM on the GBA: execute() below is Thumb
+// code in ROM, where fetching and dispatching an op costs more than most ops
+// do. fast_ops() runs ops from r->pc for as long as each is one of those it
+// knows and nothing about it is out of the ordinary; it stops in front of the
+// first op that isn't (another opcode, an operand or a jump past the blob, a
+// stack that would overflow or underflow, a local outside the frame, an entity
+// that isn't alive, the budget spent ...), having changed nothing for it, and
+// execute() runs that op as it always did, warnings and all. So an op means
+// what execute() says it means: this is the same thing, sooner. It calls
+// nothing (a leaf: no division, no engine call).
+typedef struct {
+    u32 pc, sp, fp, left;
+} FastRegisters;
+
+SERVAL_EWRAM_BSS bool serval_vm_plain_ops; // tests: the fast ops are not used
+
+// (Unoptimized, it would take twice the IWRAM, which Debug builds are short
+// of: there it is Thumb code in ROM like the rest. Its loops must stay loops:
+// a call to memset from here would be a call into ROM.)
+#if defined(SERVAL_GBA) && defined(__OPTIMIZE__)
+#define FAST_OPS_CODE                                                                              \
+    __attribute__((section(".iwram.text.vm_fast_ops"), long_call, target("arm"), noinline,         \
+                   optimize("O2", "no-tree-loop-distribute-patterns")))
+#else
+#define FAST_OPS_CODE
+#endif
+
+// The slot of the live entity a cell names for GETP or SETP of `prop` here, or
+// -1 to leave the op to execute(): no live entity, a property that is no pool
+// element, a field of an entity that isn't attached (or whose binding is
+// another's, which attached() clears) and, where there are warnings, an
+// entity without the property's component.
+static inline __attribute__((always_inline)) int fast_prop_slot(s32 cell, u32 prop) {
+    if (cell < 0 || cell > 0xFFFF || !serval_entity_alive((Entity)cell))
+        return -1;
+    u32 i = entity_index((Entity)cell);
+    if (prop < VM_P_COUNT) {
+        if (prop_pool[prop].kind == PROP_SPECIAL)
+            return -1;
+#ifdef SERVAL_DEBUG
+        if (!ent_has(i, prop_component[prop]))
+            return -1;
+#endif
+        return (int)i;
+    }
+    if (prop - VM_P_FIELD0 >= VM_FIELDS || bound[i] != (Entity)cell)
+        return -1;
+    return (int)i;
+}
+
+static FAST_OPS_CODE void fast_ops(Context* c, const u8* code, u32 size, FastRegisters* r) {
+    s32* const st = c->stack;
+    s32* const floor = st + c->r.base;
+    s32* const limit = st + VM_STACK;
+    const u8* const end = code + size;
+    const u8* ip = code + r->pc; // the op: nothing moves until it has run
+    s32* top = st + r->sp;
+    s32* frame = st + r->fp;
+    u32 left = r->left;
+
+#define OPERANDS(n)                                                                                \
+    if (avail <= (n))                                                                              \
+    goto leave
+#define HOLDS(n)                                                                                   \
+    if ((u32)(top - floor) < (n))                                                                  \
+    goto leave
+#define ROOM1()                                                                                    \
+    if (top == limit)                                                                              \
+    goto leave
+#define BINARY(expr)                                                                               \
+    {                                                                                              \
+        HOLDS(2);                                                                                  \
+        s32 b = top[-1], a = top[-2];                                                              \
+        top--;                                                                                     \
+        top[-1] = (expr);                                                                          \
+        ip += 1;                                                                                   \
+        break;                                                                                     \
+    }
+
+    while (left) {
+        u32 avail = (u32)(end - ip); // bytes of blob from the opcode on
+        if (ip >= end)
+            goto leave;
+        switch (ip[0]) {
+        case VM_OP_PUSH8:
+            OPERANDS(1);
+            ROOM1();
+            *top++ = (s8)ip[1];
+            ip += 2;
+            break;
+        case VM_OP_PUSH16:
+            OPERANDS(2);
+            ROOM1();
+            *top++ = (s16)le16(ip + 1);
+            ip += 3;
+            break;
+        case VM_OP_PUSH32:
+            OPERANDS(4);
+            ROOM1();
+            *top++ = (s32)le32(ip + 1);
+            ip += 5;
+            break;
+        case VM_OP_DUP:
+            HOLDS(1);
+            ROOM1();
+            top[0] = top[-1];
+            top++;
+            ip += 1;
+            break;
+        case VM_OP_DROP:
+            HOLDS(1);
+            top--;
+            ip += 1;
+            break;
+        case VM_OP_LDG:
+            OPERANDS(1);
+            ROOM1();
+            *top++ = globals[ip[1]];
+            ip += 2;
+            break;
+        case VM_OP_STG:
+            OPERANDS(1);
+            HOLDS(1);
+            globals[ip[1]] = *--top;
+            ip += 2;
+            break;
+        case VM_OP_LDL: {
+            OPERANDS(1);
+            ROOM1();
+            s32 n = ip[1];
+            if (n >= top - frame)
+                goto leave;
+            *top++ = frame[n];
+            ip += 2;
+            break;
+        }
+        case VM_OP_STL: {
+            OPERANDS(1);
+            HOLDS(1);
+            s32 n = ip[1];
+            if (n >= top - 1 - frame)
+                goto leave;
+            frame[n] = *--top;
+            ip += 2;
+            break;
+        }
+        case VM_OP_ADD:
+            BINARY((s32)((u32)a + (u32)b))
+        case VM_OP_SUB:
+            BINARY((s32)((u32)a - (u32)b))
+        case VM_OP_MUL:
+            BINARY((s32)((u32)a * (u32)b))
+        case VM_OP_AND:
+            BINARY(a & b)
+        case VM_OP_OR:
+            BINARY(a | b)
+        case VM_OP_EQ:
+            BINARY(a == b)
+        case VM_OP_NE:
+            BINARY(a != b)
+        case VM_OP_LT:
+            BINARY(a < b)
+        case VM_OP_LE:
+            BINARY(a <= b)
+        case VM_OP_GT:
+            BINARY(a > b)
+        case VM_OP_GE:
+            BINARY(a >= b)
+        case VM_OP_NEG:
+            HOLDS(1);
+            top[-1] = (s32)(0u - (u32)top[-1]);
+            ip += 1;
+            break;
+        case VM_OP_LNOT:
+            HOLDS(1);
+            top[-1] = top[-1] == 0;
+            ip += 1;
+            break;
+        // A jump or call to outside the blob is execute()'s to make: its next
+        // fetch reports it.
+        case VM_OP_JMP: {
+            OPERANDS(2);
+            u32 target = (u32)(ip - code) + 3 + (u32)(s32)(s16)le16(ip + 1);
+            if (target >= size)
+                goto leave;
+            ip = code + target;
+            break;
+        }
+        case VM_OP_JZ:
+        case VM_OP_JNZ: {
+            OPERANDS(2);
+            HOLDS(1);
+            bool zero = top[-1] == 0;
+            if (ip[0] == VM_OP_JZ ? zero : !zero) {
+                u32 target = (u32)(ip - code) + 3 + (u32)(s32)(s16)le16(ip + 1);
+                if (target >= size)
+                    goto leave;
+                ip = code + target;
+            } else {
+                ip += 3;
+            }
+            top--;
+            break;
+        }
+        case VM_OP_CALL: {
+            OPERANDS(4);
+            u32 cp = c->r.cp;
+            u32 target = le32(ip + 1);
+            if (cp == VM_CALLS || target >= size)
+                goto leave;
+            c->call_pc[cp] = (u32)(ip - code) + 5;
+            c->call_fp[cp] = (u8)(frame - st);
+            c->r.cp = (u8)(cp + 1);
+            frame = top;
+            ip = code + target;
+            break;
+        }
+        case VM_OP_RET:
+        case VM_OP_RETV: {
+            u32 cp = c->r.cp;
+            if (cp == 0) // the handler's end
+                goto leave;
+            u32 back = c->call_pc[cp - 1];
+            if (back > size)
+                goto leave;
+            if (ip[0] == VM_OP_RETV) {
+                HOLDS(1);
+                if (frame == limit) // no room for the value
+                    goto leave;
+                s32 value = top[-1];
+                top = frame;
+                *top++ = value;
+            } else {
+                top = frame;
+            }
+            c->r.cp = (u8)(cp - 1);
+            frame = st + c->call_fp[cp - 1];
+            ip = code + back;
+            break;
+        }
+        case VM_OP_ENTER: {
+            OPERANDS(2);
+            u32 p = ip[1], n = ip[2];
+            HOLDS(p);
+            if ((u32)(limit - top) < n)
+                goto leave;
+            frame = top - p;
+            for (s32* stop = top + n; top != stop; top++)
+                *top = 0;
+            ip += 3;
+            break;
+        }
+        case VM_OP_SELF: {
+            ROOM1();
+            Entity self = c->self;
+            if (self == ENTITY_NONE) // a thread: execute() warns
+                goto leave;
+            *top++ = self;
+            ip += 1;
+            break;
+        }
+        case VM_OP_GETP: {
+            OPERANDS(1);
+            HOLDS(1);
+            u32 prop = ip[1];
+            int i = fast_prop_slot(top[-1], prop);
+            if (i < 0)
+                goto leave;
+            top[-1] = prop < VM_P_COUNT ? pool_read(&prop_pool[prop], (u32)i)
+                                        : fields[i][prop - VM_P_FIELD0];
+            ip += 2;
+            break;
+        }
+        case VM_OP_SETP: {
+            OPERANDS(1);
+            HOLDS(2);
+            u32 prop = ip[1];
+            int i = fast_prop_slot(top[-2], prop);
+            if (i < 0 || read_only(prop))
+                goto leave;
+            if (prop < VM_P_COUNT)
+                pool_write(&prop_pool[prop], (u32)i, top[-1]);
+            else
+                fields[i][prop - VM_P_FIELD0] = top[-1];
+            top -= 2;
+            ip += 2;
+            break;
+        }
+        default:
+            goto leave;
+        }
+        left--;
+    }
+leave:
+    r->pc = (u32)(ip - code);
+    r->sp = (u32)(top - st);
+    r->fp = (u32)(frame - st);
+    r->left = left;
+
+#undef OPERANDS
+#undef HOLDS
+#undef ROOM1
+#undef BINARY
+}
+
 // Runs the context's handler until it ends or waits, or until it has run
 // VM_OPS_PER_SLICE ops. `reaction`: a reaction, which must not wait (a wait,
 // or running past the budget, warns and ends it). Returns the number of ops
-// run.
-static u32 execute(Context* c, bool reaction) {
+// run. `fast`, a constant where this is inlined (execute() and
+// serval_vm_execute_fast(), below): the common ops run in fast_ops().
+static inline __attribute__((always_inline)) u32 interpret(Context* c, bool reaction, bool fast) {
 #ifdef SERVAL_LINK_AGENT
     const u8* code = blob; // debug link: read again after a park (the agent's copy)
     u32 size = blob_size;
@@ -1280,6 +1654,16 @@ static u32 execute(Context* c, bool reaction) {
     } while (0)
 
     for (;;) {
+        if (fast && !serval_vm_plain_ops) {
+            // The common ops run there, up to the first op that is left for
+            // the switch below.
+            FastRegisters r = {pc, sp, fp, left};
+            fast_ops(c, code, size, &r);
+            pc = r.pc;
+            sp = r.sp;
+            fp = r.fp;
+            left = r.left;
+        }
         at = pc;
         if (pc >= size)
             goto escaped;
@@ -1796,8 +2180,30 @@ ended:
     return VM_OPS_PER_SLICE - left;
 }
 
+// The interpreter. On the GBA there are two: the one every ROM has, every op
+// in its own loop as Thumb code in ROM, and the one with the fast ops, which
+// only a ROM made with VM_IWRAM links (vm_internal.h) and which run() then
+// uses. Elsewhere there is one, with the fast ops.
+#ifdef SERVAL_GBA
+__attribute__((flatten)) static u32 execute(Context* c, bool reaction) {
+    return interpret(c, reaction, false);
+}
+
+u32 serval_vm_execute_fast(Context* c, bool reaction) {
+    return interpret(c, reaction, true);
+}
+#else
+static u32 execute(Context* c, bool reaction) {
+    return interpret(c, reaction, true);
+}
+#endif
+
 static void run(Context* c, bool reaction) {
+#ifdef SERVAL_GBA
+    ops_frame += &serval_vm_execute ? serval_vm_execute(c, reaction) : execute(c, reaction);
+#else
     ops_frame += execute(c, reaction);
+#endif
     LINK_RAN(reaction); // debug link: a stepped context that ended meanwhile parks now
 }
 

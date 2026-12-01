@@ -88,7 +88,7 @@ function(_serval_bad_character out_var text)
 endfunction()
 
 # serval_add_rom(<target> SOURCES <files...> [TITLE <title>] [GAME_CODE <code>]
-#                [SAVE SRAM|FLASH64K|FLASH128K|EEPROM8K|EEPROM512])
+#                [SAVE SRAM|FLASH64K|FLASH128K|EEPROM8K|EEPROM512] [VM_IWRAM])
 #
 # Builds <target>.elf from the given sources linked against the engine, then
 # converts it to <target>.gba and fixes the ROM header. The header never
@@ -110,12 +110,20 @@ endfunction()
 # game never calls save_*. Any other value, an empty one included, is an
 # error.
 #
+# VM_IWRAM makes a scripted game's scripts faster for about 2.4 KB of its
+# IWRAM (docs/vm.md#where-the-interpreter-runs): the bytecode VM's common ops
+# (stack, locals, globals, arithmetic, compares, jumps, calls, properties)
+# run as ARM code in IWRAM instead of Thumb code in ROM, about a third less
+# VM time in a script-heavy scene. Scripts do exactly what they did. It costs
+# no IWRAM in a Debug (-O0) build, which keeps that code in ROM, and nothing
+# in a game without scripts. Web pages always run scripts the fast way.
+#
 # In web builds (the web preset), builds <target>.html instead: the game as one
 # self-contained page (cmake/ServalWeb.cmake). TITLE is the page's title, and
 # TITLE and GAME_CODE name its saves in the browser's localStorage; SAVE gives
 # it the same slots as on the GBA.
 function(serval_add_rom target)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "TITLE;GAME_CODE;SAVE" "SOURCES")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "VM_IWRAM" "TITLE;GAME_CODE;SAVE" "SOURCES")
     # Which of TITLE, GAME_CODE and SAVE were given, with a value or not:
     # cmake_parse_arguments() leaves ARG_TITLE undefined both when TITLE is
     # left out and when its value is empty (unless policy CMP0174 is NEW, in
@@ -218,6 +226,13 @@ function(serval_add_rom target)
     # drops it with save.c when the game never saves.
     add_executable(${target} ${ARG_SOURCES} $<TARGET_OBJECTS:serval_crt0>
                    $<TARGET_OBJECTS:serval_libc> $<TARGET_OBJECTS:serval_save_${save_name}>)
+    if(ARG_VM_IWRAM)
+        if(NOT TARGET serval_vm_iwram)
+            message(FATAL_ERROR "serval_add_rom(${target}): the engine is not configured "
+                                "(serval_vm_iwram is missing).")
+        endif()
+        target_sources(${target} PRIVATE $<TARGET_OBJECTS:serval_vm_iwram>)
+    endif()
     set_target_properties(${target} PROPERTIES
         SUFFIX ".elf"
         SERVAL_ROM_TITLE "${ARG_TITLE}"

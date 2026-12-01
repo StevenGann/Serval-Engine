@@ -227,6 +227,11 @@ if(SERVAL_TARGET_GBA OR SERVAL_TARGET_WEB)
 endif()
 
 if(SERVAL_TARGET_GBA)
+    # The VM's fast ops in IWRAM (serval_add_rom's VM_IWRAM): an object a ROM
+    # links only if it asks for them (src/core/vm_internal.h).
+    add_library(serval_vm_iwram OBJECT src/gba/vm_iwram.c)
+    target_link_libraries(serval_vm_iwram PRIVATE serval serval_warnings)
+
     # Startup code, linked first into every ROM by serval_add_rom().
     add_library(serval_crt0 OBJECT src/gba/crt0.s)
 

@@ -63,4 +63,22 @@ typedef struct {
 } ServalHostVmCalls;
 extern ServalHostVmCalls serval_host_vm_calls;
 
+// The fast ops (vm.c, fast_ops(); docs/vm.md "Where the interpreter runs"):
+// the common ops a second time, which on the GBA is ARM code in IWRAM. A ROM
+// has them only if it asks, since they take IWRAM: serval_add_rom()'s
+// VM_IWRAM links src/gba/vm_iwram.c, which defines serval_vm_execute as the
+// interpreter that uses them, and the VM runs handlers with that one. A ROM
+// without it has no serval_vm_execute (the VM's reference is weak) and links
+// neither that interpreter nor the fast ops: its own is the one it always
+// had. Host and web builds have one interpreter, with the fast ops.
+#ifdef SERVAL_GBA
+struct ServalVmContext;
+typedef u32 ServalVmExecute(struct ServalVmContext* c, bool reaction);
+ServalVmExecute serval_vm_execute_fast;
+extern ServalVmExecute* const serval_vm_execute __attribute__((weak));
+#endif
+// Tests: while set, every op runs in the interpreter's own loop and none in
+// the fast ops, so that a test can run a script both ways and compare.
+extern bool serval_vm_plain_ops;
+
 #endif // SERVAL_CORE_VM_INTERNAL_H

@@ -28,6 +28,12 @@
 #include "game.h"
 #include "vmbench.h"
 
+// scriptmark_iwram_bench is this file too, linked with serval_add_rom()'s
+// VM_IWRAM and named so in its lines.
+#ifndef BENCH_NAME
+#define BENCH_NAME "scriptmark"
+#endif
+
 #define BENCH_SEED 12345
 #define WARMUP_FRAMES 60
 #define BENCH_FRAMES 600
@@ -87,7 +93,7 @@ int main(void) {
     for (int k = 0; k < 16; k++)
         vm_events();
     u32 pair = (vmbench_cycles() - t0) / 16;
-    debug_log(text_format("scriptmark: idle VM %u cycles a frame; the pair, no entities: %u", idle,
+    debug_log(text_format(BENCH_NAME ": idle VM %u cycles a frame; the pair, no entities: %u", idle,
                           pair));
 
     vm_start(OBJ_DIRECTOR, VM_EV_ROOM_START);
@@ -108,6 +114,6 @@ int main(void) {
             vmbench_frame(&bench, vm_ops_this_frame(), (t2 - t1) + (t4 - t3), frame_cpu_cycles());
     }
     vmbench_state(&bench, G_COUNT);
-    vmbench_report(&bench, "scriptmark");
+    vmbench_report(&bench, BENCH_NAME);
     debug_exit(0);
 }

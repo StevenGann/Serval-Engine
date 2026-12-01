@@ -9,7 +9,9 @@
 #     the other (the cycles every frame pays + the cycles per op), the whole
 #     frame, and a checksum of the run (it changes only when the scene runs
 #     differently); scriptmark also gives the VM's fixed cost, with nothing
-#     to run. docs/development.md#script-benchmark.
+#     to run; and scriptmark again with the VM's fast ops in IWRAM
+#     (scriptmark_iwram_bench: serval_add_rom's VM_IWRAM).
+#     docs/development.md#script-benchmark.
 #
 # Usage: tools/bench.sh [preset]     (default: gba-release)
 #
@@ -30,7 +32,7 @@ fi
 
 mkdir -p "build/$preset"
 log="build/$preset/bench-build.log"
-benches=(bunnymark_bench scriptmark_bench fireflies_bench)
+benches=(bunnymark_bench scriptmark_bench scriptmark_iwram_bench fireflies_bench)
 if ! { cmake --preset "$preset" && cmake --build --preset "$preset" --target "${benches[@]}"; } > "$log" 2>&1; then
     cat "$log" >&2
     echo "error: building the benchmarks failed." >&2
@@ -64,6 +66,7 @@ run() {
 run examples/bunnymark_bench bunnymark
 results[0]="${results[0]} ($preset)"
 run tests/bench/scriptmark_bench scriptmark
+run tests/bench/scriptmark_iwram_bench "scriptmark, VM_IWRAM"
 run tests/bench/fireflies_bench fireflies
 
 printf '%s\n' "${results[@]}"
