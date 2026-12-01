@@ -37,6 +37,21 @@ static void sprites_disappear_when_not_drawn(void) {
     CHECK(oam_mem[0].attr0 & ATTR0_HIDE);
 }
 
+// frame_end() hides only the entries between this frame's count and last
+// frame's, so a count that shrinks, grows and shrinks again must leave no
+// entry behind, whichever frame last used it.
+static void entries_left_by_busier_frames_are_hidden(void) {
+    static const u8 counts[] = {5, 2, 128, 0, 3, 3, 1};
+    for (u32 f = 0; f < sizeof counts; f++) {
+        frame_begin();
+        for (u32 k = 0; k < counts[f]; k++)
+            gba_oam_submit(0, 0, 0);
+        frame_end();
+        for (u32 k = 0; k < 128; k++)
+            CHECK(((oam_mem[k].attr0 & ATTR0_HIDE) != 0) == (k >= counts[f]));
+    }
+}
+
 static void oam_submit_stops_at_128(void) {
     frame_begin();
     for (unsigned i = 0; i < 128; i++)
@@ -252,6 +267,7 @@ static void render_by_depth_handles_wide_depth_ranges(void) {
 TEST_SUITE(core_tests, "core", {"frame_end_returns_in_vblank", frame_end_returns_in_vblank},
            {"frame_end_flushes_submitted_sprites", frame_end_flushes_submitted_sprites},
            {"sprites_disappear_when_not_drawn", sprites_disappear_when_not_drawn},
+           {"entries_left_by_busier_frames_are_hidden", entries_left_by_busier_frames_are_hidden},
            {"oam_submit_stops_at_128", oam_submit_stops_at_128},
            {"no_buttons_held_without_input", no_buttons_held_without_input},
            {"frame_begin_updates_button_repeat", frame_begin_updates_button_repeat},

@@ -23,6 +23,12 @@ _Static_assert(BUTTON_A == KEY_A && BUTTON_B == KEY_B && BUTTON_SELECT == KEY_SE
 // that are not drawn disappear. See "Sprite submission model" in docs/core-api.md.
 OBJ_ATTR serval_shadow_oam[128] ALIGN4;
 u32 serval_oam_used;
+// The entries from this one on are hidden in the shadow: last frame's count.
+// frame_end() hides only what this frame left visible below it, which costs
+// a game with ten sprites nothing where hiding all 118 others each frame cost
+// about 1,500 cycles. Whatever lowers serval_oam_used within a frame hides
+// the entries it gives up (draw_streamed() in sprites.c).
+static u32 oam_hidden_from;
 u32 serval_matrices_used;
 u32 serval_sprites_dropped;
 u32 serval_sprites_untransformed;
@@ -109,6 +115,7 @@ void serval_init(void) {
     oam_init(oam_mem, 128); // hide whatever OAM held at power-on
     oam_init(serval_shadow_oam, 128);
     serval_oam_used = 0;
+    oam_hidden_from = 0;
 
     // Mode 0 (tiled backgrounds), sprites on, sprite tiles mapped linearly.
     REG_DISPCNT = DCNT_MODE0 | DCNT_OBJ | DCNT_OBJ_1D;
@@ -149,8 +156,9 @@ void frame_end(void) {
                                         .untransformed = (u16)serval_sprites_untransformed};
     if (serval_scanline_stats)
         serval_count_scanlines(&serval_sprite_stats);
-    for (u32 i = serval_oam_used; i < 128; i++)
+    for (u32 i = serval_oam_used; i < oam_hidden_from; i++)
         serval_shadow_oam[i].attr0 = ATTR0_HIDE;
+    oam_hidden_from = serval_oam_used;
     if (serval_raster_prepare_hook) // raster: before the map, which streams what its lines show
         serval_raster_prepare_hook();
     if (serval_map_prepare_hook)

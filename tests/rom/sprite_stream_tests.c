@@ -295,6 +295,23 @@ static void the_least_recently_drawn_slot_takes_a_new_frame(void) {
     }
 }
 
+// A frame refused for want of a slot gives its OAM entry back; when it is
+// the frame's last draw, nothing overwrites that entry, and frame_end()
+// hides only up to the frame before's count, so the draw hides it itself.
+static void a_last_draw_past_the_slots_leaves_no_entry(void) {
+    load(3);
+    frame_begin(); // a frame with fewer entries than the next one's refused draw
+    frame_end();
+    frame_begin();
+    sprite_draw(SPR_HERO, 0, 10, 10, 0);
+    sprite_draw(SPR_HERO, 1, 30, 10, 0);
+    sprite_draw(SPR_HERO, 2, 50, 10, 0);
+    sprite_draw(SPR_HERO, 3, 70, 10, 0); // no slot left
+    frame_end();
+    CHECK(!OAM_HIDDEN(2) && OAM_HIDDEN(3));
+    CHECK(sprite_stats().drawn == 3);
+}
+
 // More distinct frames in one frame than slots: the extra ones are not
 // drawn, counted as dropped, with one warning in debug builds; they take no
 // slot from the frames drawn.
@@ -689,21 +706,21 @@ static void streaming_costs_are_logged(void) {
     CHECK_TIMING(miss < 1500 && hit < 1000 && search < 1200);
 }
 
-TEST_SUITE(gba_stream_tests, "sprite streaming",
-           {"slots_are_taken_from_the_top_of_vram", slots_are_taken_from_the_top_of_vram},
-           {"new_frames_are_copied_in_the_vblank_that_shows_them",
-            new_frames_are_copied_in_the_vblank_that_shows_them},
-           {"frames_still_in_a_slot_are_not_copied_again",
-            frames_still_in_a_slot_are_not_copied_again},
-           {"the_least_recently_drawn_slot_takes_a_new_frame",
-            the_least_recently_drawn_slot_takes_a_new_frame},
-           {"frames_past_the_slots_are_not_drawn", frames_past_the_slots_are_not_drawn},
-           {"only_shown_draws_take_a_slot", only_shown_draws_take_a_slot},
-           {"every_way_of_drawing_uses_the_slots", every_way_of_drawing_uses_the_slots},
-           {"metasprites_draw_streamed_pieces", metasprites_draw_streamed_pieces},
-           {"marks_release_streamed_groups", marks_release_streamed_groups},
-           {"streamed_groups_refuse_what_they_cannot_hold",
-            streamed_groups_refuse_what_they_cannot_hold},
-           {"palette_writes_reach_streamed_sprites", palette_writes_reach_streamed_sprites},
-           {"bad_frames_are_not_drawn", bad_frames_are_not_drawn},
-           {"streaming_costs_are_logged", streaming_costs_are_logged});
+TEST_SUITE(
+    gba_stream_tests, "sprite streaming",
+    {"slots_are_taken_from_the_top_of_vram", slots_are_taken_from_the_top_of_vram},
+    {"new_frames_are_copied_in_the_vblank_that_shows_them",
+     new_frames_are_copied_in_the_vblank_that_shows_them},
+    {"frames_still_in_a_slot_are_not_copied_again", frames_still_in_a_slot_are_not_copied_again},
+    {"the_least_recently_drawn_slot_takes_a_new_frame",
+     the_least_recently_drawn_slot_takes_a_new_frame},
+    {"frames_past_the_slots_are_not_drawn", frames_past_the_slots_are_not_drawn},
+    {"a_last_draw_past_the_slots_leaves_no_entry", a_last_draw_past_the_slots_leaves_no_entry},
+    {"only_shown_draws_take_a_slot", only_shown_draws_take_a_slot},
+    {"every_way_of_drawing_uses_the_slots", every_way_of_drawing_uses_the_slots},
+    {"metasprites_draw_streamed_pieces", metasprites_draw_streamed_pieces},
+    {"marks_release_streamed_groups", marks_release_streamed_groups},
+    {"streamed_groups_refuse_what_they_cannot_hold", streamed_groups_refuse_what_they_cannot_hold},
+    {"palette_writes_reach_streamed_sprites", palette_writes_reach_streamed_sprites},
+    {"bad_frames_are_not_drawn", bad_frames_are_not_drawn},
+    {"streaming_costs_are_logged", streaming_costs_are_logged});

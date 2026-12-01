@@ -859,9 +859,11 @@ static ROM_CALL void draw_streamed(u32 id, u32 frame, int x, int y, u32 flags, u
     int tile = serval_stream_slot(d->attr2 & ATTR2_ID_MASK, id | frame << 16,
                                   sprite->tiles + frame * d->tiles_per_frame * (sizeof(TILE) / 4),
                                   (u32)d->width * d->height / 64);
-    if (tile < 0)
-        serval_oam_used = entry; // every slot holds a frame drawn this frame
-    else
+    if (tile < 0) { // every slot holds a frame drawn this frame
+        // Hidden here: frame_end() hides only up to last frame's count.
+        while (serval_oam_used > entry)
+            serval_shadow_oam[--serval_oam_used].attr0 = ATTR0_HIDE;
+    } else
         serval_shadow_oam[entry].attr2 = (u16)(serval_shadow_oam[entry].attr2 + tile);
 }
 
