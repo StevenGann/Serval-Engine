@@ -684,7 +684,12 @@ void sys_map_movement(void) {
     const FIXED gravity_x = serval_gravity_x, gravity_y = serval_gravity_y;
     const bool general = serval_map_kinds != 0; // ladders and slopes
     serval_map_bodies_moved = false;
-    ECS_FOR_EACH(i, C_MAPBODY) {
+    // From ecs_gather(), as in sys_animate(): this loop's own scan of the
+    // masks, with all it keeps on the stack, cost 10,200 cycles a frame.
+    u8 bodies[MAX_ENT];
+    const u32 body_count = ecs_gather(C_MAPBODY, bodies);
+    for (u32 k = 0; k < body_count; k++) {
+        const u32 i = bodies[k];
         serval_map_bodies_moved = true;
         const u32 before = body_contact[i];
         body_contact[i] = 0;

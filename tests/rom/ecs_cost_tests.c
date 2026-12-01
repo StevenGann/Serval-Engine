@@ -5,6 +5,8 @@
 #include "../test.h"
 #include "serval/debug.h"
 #include "serval/ecs.h"
+#include "serval/map.h"
+#include "serval/path.h"
 #include "serval/physics.h"
 #include "serval/text.h"
 
@@ -66,6 +68,26 @@ static void count_and_gather_are_cheap(void) {
     CHECK_TIMING(t1 - t0 < 1200);
     CHECK_TIMING(t2 - t1 < 1200);
     CHECK_TIMING((t1 - t0) * 3 < t3 - t2 && (t2 - t1) * 3 < t3 - t2);
+}
+
+// What the systems that most entities take no part in cost before they do
+// any work: a full pool none of whose entities animates, follows a path or is
+// a map body. They gather their entities with ecs_gather(), from IWRAM,
+// about 1,050, 1,030 and 1,120 cycles; as loops over the masks in their own
+// Thumb code in ROM the scans cost 4,285, 9,444 and 10,171 (release).
+static void systems_skip_other_entities_cheaply(void) {
+    fill_with_ten_matches();
+    u32 t0 = cycles();
+    sys_animate();
+    u32 t1 = cycles();
+    sys_path();
+    u32 t2 = cycles();
+    sys_map_movement();
+    u32 t3 = cycles();
+    debug_log(text_format("ecs: 128 slots, none theirs: sys_animate %u cycles, sys_path %u, "
+                          "sys_map_movement %u",
+                          t1 - t0, t2 - t1, t3 - t2));
+    CHECK_TIMING(t1 - t0 < 1400 && t2 - t1 < 1400 && t3 - t2 < 1400);
 }
 
 // 32 bodies bouncing around a 100x100 box, half of them on the floor.
@@ -133,4 +155,5 @@ static void physics_loop_costs(void) {
 
 TEST_SUITE(gba_ecs_cost_tests, "gba_ecs_cost",
            {"count_and_gather_are_cheap", count_and_gather_are_cheap},
+           {"systems_skip_other_entities_cheaply", systems_skip_other_entities_cheaply},
            {"physics_loop_costs", physics_loop_costs});
