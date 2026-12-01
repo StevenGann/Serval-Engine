@@ -42,22 +42,33 @@ static void put_padded(Buffer* b, const char* s, u32 n, Field f) {
     }
 }
 
-// Decimal digits of `value`, most significant first; returns the count. Uses
-// repeated subtraction instead of division, which the GBA does in software.
-static u32 decimal_digits(u32 value, char* out) {
-    static const u32 powers[] = {1000000000, 100000000, 10000000, 1000000, 100000,
-                                 10000,      1000,      100,      10,      1};
-    u32 n = 0;
-    for (u32 p = 0; p < 10; p++) {
-        char digit = '0';
-        while (value >= powers[p]) {
-            value -= powers[p];
-            digit++;
-        }
-        if (n || digit != '0' || p == 9) // skip leading zeros, keep a lone 0
-            out[n++] = digit;
+// value / 10 without a division, which the GBA does in software (and Thumb
+// code calls a library for, even by a constant): shifts and adds sum
+// value * 0.8 a little short, and the remainder says whether by one.
+static inline u32 tenth(u32 value) {
+    u32 q = (value >> 1) + (value >> 2);
+    q += q >> 4;
+    q += q >> 8;
+    q += q >> 16;
+    q >>= 3;
+    return q + (value - q * 10 > 9);
+}
+
+// Decimal digits of `value`, written up to `end`, most
+// significant first; returns where they start. Last digit first, so a number
+// costs its own digits and nothing for the ones it doesn't have.
+static char* decimal_digits(u32 value, char* end) {
+    while (value >= 0x10000) {
+        u32 q = tenth(value);
+        *--end = (char)('0' + (value - q * 10));
+        value = q;
     }
-    return n;
+    do { // below 81,920 a multiply by 0.8 in 19 bits is exact
+        u32 q = (value * 52429u) >> 19;
+        *--end = (char)('0' + (value - q * 10));
+        value = q;
+    } while (value);
+    return end;
 }
 
 // Lowercase hex digits of `value`, most significant first; returns the count.
@@ -183,30 +194,29 @@ static __attribute__((noinline)) const char* convert(Buffer* b, const char* p, v
             longs += *p == 'l';
     }
 
-    char num[11];
+    char num[11]; // a sign and ten digits
+    char* const num_end = num + sizeof num;
     switch (*p) {
     case 'd':
     case 'i': {
         int v = (int)integer_arg(args, longs);
-        u32 magnitude = v < 0 ? 0u - (u32)v : (u32)v;
-        u32 n = decimal_digits(magnitude, num + 1);
+        char* digits = decimal_digits(v < 0 ? 0u - (u32)v : (u32)v, num_end);
         if (v < 0) {
             if (f.pad == '0') { // sign goes before zero padding: -007
                 put(b, '-');
                 f.width = f.width ? f.width - 1 : 0;
-                put_padded(b, num + 1, n, f);
             } else {
-                num[0] = '-';
-                put_padded(b, num, n + 1, f);
+                *--digits = '-';
             }
-        } else {
-            put_padded(b, num + 1, n, f);
         }
+        put_padded(b, digits, (u32)(num_end - digits), f);
         break;
     }
-    case 'u':
-        put_padded(b, num, decimal_digits(integer_arg(args, longs), num), f);
+    case 'u': {
+        char* digits = decimal_digits(integer_arg(args, longs), num_end);
+        put_padded(b, digits, (u32)(num_end - digits), f);
         break;
+    }
     case 'x':
         put_padded(b, num, hex_digits(integer_arg(args, longs), num), f);
         break;
