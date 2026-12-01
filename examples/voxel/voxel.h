@@ -74,6 +74,16 @@ void view_init(void);
 void view_set(int detail, bool fog);
 // Draws the world as `eye` sees it into `page` (surface_pixels()).
 void view_draw(const Eye* eye, u8* page);
+#ifdef SERVAL_GBA
+// The same picture by the C that other builds draw with, where the GBA's
+// view_draw() walks its columns in assembly (column.s): for voxel_bench,
+// which checks that the two agree. Slow: it runs from ROM.
+void view_draw_plain(const Eye* eye, u8* page);
+#endif
+// Whether the word in front of the column's buffer is still untouched: a
+// span drawn from above the top of the screen without being cut off there
+// would have written to it. For voxel_bench.
+bool view_guard(void);
 // The sky for a horizon: 160 backdrop colors, one a screen line
 // (raster_backdrop()).
 const Color* view_sky(int horizon);

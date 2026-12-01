@@ -180,6 +180,10 @@ serval_add_rom(voxel SOURCES voxel/main.c voxel/game.c voxel/view.c voxel/hud.c
                TITLE "VOXEL VALLEY" GAME_CODE "SVVX")
 target_link_libraries(voxel PRIVATE serval_warnings)
 target_include_directories(voxel PRIVATE voxel)
+# On the GBA a column is walked in assembly (view.c has the same in C).
+if(SERVAL_TARGET_GBA)
+    target_sources(voxel PRIVATE voxel/column.s)
+endif()
 add_custom_command(
     OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/voxel_terrain.c"
     COMMAND "${SERVAL_PYTHON_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/make-voxel-terrain.py"
@@ -196,6 +200,16 @@ add_custom_command(
 serval_add_rom(bunnymark_bench SOURCES bunnymark/bench.c bunnymark/bunnymark.c
                TITLE "BUNNYBENCH" GAME_CODE "SVBB")
 target_link_libraries(bunnymark_bench PRIVATE serval_warnings)
+
+# The same for Voxel Valley's renderer: view.c run by voxel/bench.c.
+serval_add_rom(voxel_bench SOURCES voxel/bench.c voxel/view.c
+               "${CMAKE_CURRENT_BINARY_DIR}/voxel_terrain.c"
+               TITLE "VOXELBENCH" GAME_CODE "SVVB")
+target_link_libraries(voxel_bench PRIVATE serval_warnings)
+target_include_directories(voxel_bench PRIVATE voxel)
+if(SERVAL_TARGET_GBA)
+    target_sources(voxel_bench PRIVATE voxel/column.s)
+endif()
 
 # Padding and header, no libc.a in the map, no BLX (cmake/ServalRomChecks.cmake).
 if(COMMAND serval_add_rom_checks)

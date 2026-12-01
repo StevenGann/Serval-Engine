@@ -211,7 +211,7 @@ thumbnail = { frame = 1500, keys = ["430:S:2", "500:r:200", "700:D:100", "800:l:
 
 [examples.voxel]
 title = "VOXEL VALLEY"
-summary = "A flight over a height-mapped landscape, drawn the way the helicopter simulators of the early 1990s drew theirs: a ray per column of the pixel surface walking out over a 1,024 x 1,024 map of heights and colors, 30, 20 or 15 pictures a second by the detail chosen. The landscape is made in Blender and baked with its light; fog is a color table, the sky a backdrop gradient, and the flight flies itself until a button is pressed."
+summary = "A flight over a height-mapped landscape, drawn the way the helicopter simulators of the early 1990s drew theirs: a ray per column of the pixel surface walking out over a 1,024 x 1,024 map of heights and colors, 30 or 20 pictures a second by the detail chosen. The landscape is made in Blender and baked with its light; fog is a color table, the sky a backdrop gradient, and the flight flies itself until a button is pressed."
 tags = ["surface", "effects"]
 level = 4
 # The autopilot over the lakes, the mountains ahead in the haze.

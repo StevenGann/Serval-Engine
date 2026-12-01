@@ -24,12 +24,17 @@
 //     surface's color 0 is transparent, and the backdrop behind it is a
 //     gradient, a color per screen line (raster_backdrop), that follows the
 //     horizon as the eye climbs and dives
-//   - Pictures that take more than a frame: 500,000 CPU cycles on FAST,
-//     790,000 on NORMAL and 970,000 on FINE on average, against 280,896 a
-//     frame, so 30, 20 and 15 pictures a second; the flight is stepped by the
+//   - Pictures that take more than a frame: 380,000 CPU cycles on FAST,
+//     610,000 on NORMAL and 770,000 on FINE on average, against 280,896 a
+//     frame, so 30, 20 and 20 pictures a second; the flight is stepped by the
 //     sixtieths of a second the last picture took (frame_cpu_cycles), so the
-//     eye is as fast over the ground at any of them. view_draw() is 3.8 KB
-//     of ARM code in IWRAM
+//     eye is as fast over the ground at any of them
+//   - Assembly where it pays, and only there: on the GBA a column's ray is
+//     walked by column.s, 1.5 KB of ARM code in IWRAM written by hand, a
+//     fifth to a quarter faster than the compiler's (FINE took four frames
+//     a picture with it, and three now). view.c has the same walk in C,
+//     which is what a web build runs, and voxel_bench checks that the two
+//     draw the same pixels
 //   - The world again at half and at a quarter of the size (0.7 MB more
 //     of ROM), read in the distance, where a column is wider than a cell:
 //     far ground shimmers less as the eye moves (about a tenth less, for 4%
@@ -54,9 +59,9 @@
 //     as nothing is pressed. The world repeats every 1,024 cells, so it
 //     never ends.
 //   - Two numbers in white at the top: on the left what the last picture
-//     cost, in percent of a sixtieth of a second (about 180 on FAST, 280 on
-//     NORMAL, 350 on FINE); on the right the pictures a second (30, 20 or
-//     15; the scenery moves it a little). In a web build the left number
+//     cost, in percent of a sixtieth of a second (about 135 on FAST, 215 on
+//     NORMAL, 275 on FINE); on the right the pictures a second (30 on
+//     FAST, 20 on the others; the scenery moves it a little). In a web build the left number
 //     is small and the right one 60: a browser is not a GBA.
 //   - LEFT, RIGHT: turn, easing in and out. UP: nose down, the eye sinks
 //     and the horizon rises on the screen. DOWN: nose up, it climbs.
@@ -67,8 +72,8 @@
 //   - Any of those takes the controls from the autopilot; START gives them
 //     back (and takes them again).
 //   - R: more detail (FAST, NORMAL, FINE: 380, 560 and 640 cells far, with
-//     more places along each ray, for fewer pictures a second). L: less. It starts on
-//     NORMAL.
+//     more places along each ray; FAST is 30 pictures a second, the others
+//     20). L: less. It starts on NORMAL.
 //   - SELECT: the fog off, and on again. Without it the landscape is drawn
 //     in its own colors to the last step and ends at a hard edge, as in the
 //     first voxel landscapes.
@@ -77,8 +82,8 @@
 //   L = A, R = S, START = Enter, SELECT = Backspace.)
 //
 // Uses only Serval Engine's API; no third-party headers. The game is split
-// into view.c (the renderer), game.c (the flight) and hud.c (the digits);
-// the terrain is generated into the build directory (voxel_terrain.c).
+// into view.c (the renderer; column.s is its inner loop on the GBA), game.c
+// (the flight) and hud.c (the digits); the terrain is generated into the build directory (voxel_terrain.c).
 
 #include "voxel.h"
 

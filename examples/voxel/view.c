@@ -47,7 +47,14 @@
 //     color under so much haze (terrain_fog, made with the map, copied to
 //     fast RAM), only for the spans that are drawn. The last steps are all haze, the color of
 //     the sky at the horizon, so the world ends without an edge.
-//   - view_draw() runs in IWRAM as ARM code (SERVAL_IWRAM_CODE).
+//   - view_draw() runs in IWRAM as ARM code (SERVAL_IWRAM_CODE), and on the
+//     GBA the walk of a column, where nearly all the time goes, is written
+//     by hand in assembly (column.s, whose comment says what that buys):
+//     view_draw() there sets a column up and column.s walks it. The same
+//     walk in C is below (view_draw_plain() on the GBA, view_draw() itself
+//     in other builds). Change one and the other must follow: voxel_bench
+//     draws 48 pictures both ways and fails if a pixel differs (CTest
+//     voxel_columns_agree).
 
 #include "voxel.h"
 
@@ -119,9 +126,10 @@ int view_cos(u16 angle) {
 #define HALF_FROM 120
 #define QUARTER_FROM 240
 
-// Each detail is as much as fits in a whole number of sixtieths of a second
-// on the GBA: 2, 3 and 4 of them a picture, so 30, 20 and 15 pictures a
-// second (measured in main.c's comment).
+// Each detail was as much as fit in a whole number of sixtieths of a second
+// on the GBA with the walk in C: 2, 3 and 4 of them a picture. With
+// column.s FINE takes 3, like NORMAL: 30, 20 and 20 pictures a second
+// (measured in main.c's comment).
 static const struct {
     u16 far; // how far a ray goes, in cells
     u8 per;  // steps of each length, up to STAGGER_FROM
@@ -145,9 +153,16 @@ typedef struct {
     u8 longer; // the steps are this many cells longer from this run on
     u8 half;   // the half cells the right column of a pair moves out by
                // where this run starts, to be half a step beyond the left
-    u8 map;    // 0: terrain_map, 1: terrain_map_half, 2: terrain_map_quarter
+    u8 map;    // 0: terrain_map, 1: terrain_map_half, 2: terrain_map_quarter;
+               // plus BAND_PAIR on the run the right column of a pair starts at
 } Band;
-#define MAX_BANDS (MAX_STEPS / 3 + TERRAIN_FOG_LEVELS + 5)
+#define BAND_MAP 3
+#define BAND_PAIR 0x80
+#ifdef SERVAL_GBA
+_Static_assert(sizeof(Band) == 8, "column.s reads a Band as two words");
+#endif
+// (One more than there are: a run of no steps ends them.)
+#define MAX_BANDS (MAX_STEPS / 3 + TERRAIN_FOG_LEVELS + 6)
 static Band bands[MAX_BANDS];
 static u32 band_count;
 static u32 step_count;
@@ -219,12 +234,15 @@ void view_set(int detail, bool fog) {
             bands[++band_count] =
                 (Band){map ? fog_colors[level] : NULL, 0, (u8)longer, (u8)half, (u8)map};
         }
-        if (pair_here)
+        if (pair_here) {
             pair = (typeof(pair)){&bands[band_count], i, z, length - longer};
+            bands[band_count].map |= BAND_PAIR;
+        }
         bands[band_count].steps++;
         z += length;
     }
     band_count++;
+    bands[band_count] = (Band){NULL, 0, 0, 0, 0};
 }
 
 // --- The sky ---------------------------------------------------------------------
@@ -270,9 +288,16 @@ void view_init(void) {
 // step_scale.
 static s32 project[2][MAX_STEPS * 2];
 
-// The column being drawn. Words, because it is copied as words.
+// The column being drawn. Words, because it is copied as words. Before it a
+// word that column.s's short spans may write to, and before that one that
+// nothing may: view_guard().
 typedef u32 __attribute__((may_alias)) Quad;
-static u32 line[VIEW_ROWS / 4];
+static u32 line_and_spare[2 + VIEW_ROWS / 4];
+#define line (line_and_spare + 2)
+
+bool view_guard(void) {
+    return line_and_spare[0] == 0;
+}
 
 // The drawing is optimized in a Debug build too (GCC): unoptimized,
 // view_draw() is 9 KB with its three loops (a map each), which does not fit
@@ -281,6 +306,20 @@ static u32 line[VIEW_ROWS / 4];
 #pragma GCC push_options
 #pragma GCC optimize("O2")
 #endif
+
+// The projection for an eye: a height h at a step is (eye - h) * scale rows
+// below the horizon.
+static inline __attribute__((always_inline)) void project_for(const Eye* eye) {
+    for (int c = 0; c < 2; c++) {
+        int eye_height = eye->height;
+        int horizon = eye->horizon << 16;
+        s32* out = project[c];
+        for (const u32* scale = step_scale[c]; scale < step_scale[c] + step_count; scale++) {
+            *out++ = horizon + eye_height * (int)*scale;
+            *out++ = -(int)(*scale << 4);
+        }
+    }
+}
 
 // Gives the bytes from `to` back to `from` one color, and maybe up to 3
 // bytes before `from` too: a column is drawn from the bottom up, so what
@@ -304,7 +343,72 @@ static inline __attribute__((always_inline)) void fill(u8* from, u8* to, u32 col
     while ((u8*)words > from);
 }
 
+#ifdef SERVAL_GBA
+// column.s: the walk of a column's ray from `band` on, the sky above what it
+// drew, and the copy of the column to `out`.
+typedef struct {
+    Place x, y;
+    u32 step_x, step_y;
+    const s32* step;
+    int top;
+    const Band* band;
+    u32 cell_x, cell_y;
+    u32 half_x, half_y;
+    int pair_top;
+    u8* out;
+} Ray;
+void voxel_column(Ray* ray, u8* rows);
+
+// The picture on the GBA: each column set up here as in view_draw_plain()
+// and walked by column.s.
 SERVAL_IWRAM_CODE void view_draw(const Eye* eye, u8* page) {
+    int ahead_x = view_cos(eye->angle), ahead_y = view_sin(eye->angle);
+    int right_x = -ahead_y, right_y = ahead_x;
+    int ray_x = ahead_x - right_x + right_x / VIEW_COLS;
+    int ray_y = ahead_y - right_y + right_y / VIEW_COLS;
+    int across_x = right_x * 2 / VIEW_COLS, across_y = right_y * 2 / VIEW_COLS;
+    project_for(eye);
+
+    Ray ray;
+    ray.pair_top = 0;
+    for (int col = 0; col < VIEW_COLS; col++, ray_x += across_x, ray_y += across_y) {
+        u32 cell_x = (u32)ray_x << (PLACE_SHIFT - 16), cell_y = (u32)ray_y << (PLACE_SHIFT - 16);
+        ray.cell_x = cell_x;
+        ray.cell_y = cell_y;
+        ray.out = page + col * SURFACE_W;
+        if (col & 1) {
+            ray.top = ray.pair_top;
+            ray.step = project[1] + pair.step * 2;
+            ray.band = pair.band;
+            ray.half_x = (u32)((s32)cell_x >> 1);
+            ray.half_y = (u32)((s32)cell_y >> 1);
+            ray.x = eye->x + cell_x * pair.distance;
+            ray.y = eye->y + cell_y * pair.distance;
+            ray.step_x = cell_x * pair.length;
+            ray.step_y = cell_y * pair.length;
+        } else {
+            ray.top = VIEW_ROWS;
+            ray.half_x = ray.half_y = 0;
+            ray.step = project[0];
+            ray.band = bands;
+            ray.x = eye->x + cell_x * NEAREST;
+            ray.y = eye->y + cell_y * NEAREST;
+            ray.step_x = cell_x;
+            ray.step_y = cell_y;
+            ray.pair_top = 0; // if the near ground fills the column
+        }
+        voxel_column(&ray, (u8*)line);
+    }
+}
+#endif
+
+// The picture in C: what web builds draw with, and what the GBA's (above,
+// with column.s) must agree with to the pixel (voxel_bench compares them).
+#ifdef SERVAL_GBA
+void view_draw_plain(const Eye* eye, u8* page) {
+#else
+void view_draw(const Eye* eye, u8* page) {
+#endif
     // Ahead and to the right, 16 fraction bits. The view is 90 degrees wide:
     // at distance 1 its edges are 1 to the sides.
     int ahead_x = view_cos(eye->angle), ahead_y = view_sin(eye->angle);
@@ -315,17 +419,7 @@ SERVAL_IWRAM_CODE void view_draw(const Eye* eye, u8* page) {
     int ray_y = ahead_y - right_y + right_y / VIEW_COLS;
     int across_x = right_x * 2 / VIEW_COLS, across_y = right_y * 2 / VIEW_COLS;
 
-    // The projection for this eye: a height h at a step is (eye - h) * scale
-    // rows below the horizon.
-    for (int c = 0; c < 2; c++) {
-        int eye_height = eye->height;
-        int horizon = eye->horizon << 16;
-        s32* out = project[c];
-        for (const u32* scale = step_scale[c]; scale < step_scale[c] + step_count; scale++) {
-            *out++ = horizon + eye_height * (int)*scale;
-            *out++ = -(int)(*scale << 4);
-        }
-    }
+    project_for(eye);
     const u16* map = terrain_map;
     const u16* map_half = terrain_map_half;
     const u16* map_quarter = terrain_map_quarter;
@@ -439,9 +533,9 @@ SERVAL_IWRAM_CODE void view_draw(const Eye* eye, u8* page) {
             // lookup that would change nothing; the far ones read the
             // coarser maps through the fog's table (which changes nothing
             // either where the fog has not begun or is turned off).
-            if (band->map == 0) {
+            if ((band->map & BAND_MAP) == 0) {
                 PLACES(cell >> 8, map, 0);
-            } else if (band->map == 1) {
+            } else if ((band->map & BAND_MAP) == 1) {
                 PLACES(fog[cell >> 8], map_half, 1);
             } else {
                 PLACES(fog[cell >> 8], map_quarter, 2);

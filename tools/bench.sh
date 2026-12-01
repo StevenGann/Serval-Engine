@@ -13,6 +13,11 @@
 #     (scriptmark_iwram_bench: serval_add_rom's VM_IWRAM).
 #     docs/development.md#script-benchmark.
 #
+#   - voxel (voxel_bench): Voxel Valley's renderer, the average CPU cycles a
+#     picture at each detail from 16 fixed eyes, and a number made of every
+#     pixel drawn (the same before and after a change that only makes it
+#     faster).
+#
 # Usage: tools/bench.sh [preset]     (default: gba-release)
 #
 # Needs the ARM toolchain (see docs/development.md) and mgba-rom-test, found
@@ -32,7 +37,7 @@ fi
 
 mkdir -p "build/$preset"
 log="build/$preset/bench-build.log"
-benches=(bunnymark_bench scriptmark_bench scriptmark_iwram_bench fireflies_bench)
+benches=(bunnymark_bench scriptmark_bench scriptmark_iwram_bench fireflies_bench voxel_bench)
 if ! { cmake --preset "$preset" && cmake --build --preset "$preset" --target "${benches[@]}"; } > "$log" 2>&1; then
     cat "$log" >&2
     echo "error: building the benchmarks failed." >&2
@@ -68,6 +73,7 @@ results[0]="${results[0]} ($preset)"
 run tests/bench/scriptmark_bench scriptmark
 run tests/bench/scriptmark_iwram_bench "scriptmark, VM_IWRAM"
 run tests/bench/fireflies_bench fireflies
+run examples/voxel_bench voxel
 
 printf '%s\n' "${results[@]}"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then

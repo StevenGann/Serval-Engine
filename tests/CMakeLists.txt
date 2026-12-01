@@ -289,6 +289,17 @@ if(SERVAL_TARGET_GBA)
         # About 26 s in a Debug build; under a busy machine's load it has taken
         # over 60, so it gets the other test ROMs' 120.
         set_tests_properties(rom_tests PROPERTIES TIMEOUT 120)
+        # Voxel Valley's columns: the GBA's, walked in assembly
+        # (examples/voxel/column.s), and view.c's C draw the same pixels. The
+        # benchmark ROM draws its pictures both ways and fails if they differ.
+        if(SERVAL_BUILD_EXAMPLES)
+            add_test(NAME voxel_columns_agree
+                COMMAND "${CMAKE_COMMAND}" "-DMGBA_ROM_TEST=${MGBA_ROM_TEST}"
+                        "-DROM=$<TARGET_FILE_DIR:voxel_bench>/voxel_bench.gba"
+                        "-DEXPECT=voxel: 16 pictures each" "-DREJECT=voxel: FAIL"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/rom/run-rom-test.cmake")
+            set_tests_properties(voxel_columns_agree PROPERTIES TIMEOUT 300)
+        endif()
         add_test(NAME rom_tests_sampled_audio # maxmod:
             COMMAND "${CMAKE_COMMAND}" "-DMGBA_ROM_TEST=${MGBA_ROM_TEST}"
                     "-DROM=$<TARGET_FILE_DIR:serval_tests_sampled_audio>/serval_tests_sampled_audio.gba"
