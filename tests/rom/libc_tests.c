@@ -52,6 +52,24 @@ static void memmove_handles_overlap(void) {
         CHECK(buf[i] == 4 + i);
 }
 
+// An overlapping move upward inside video memory: stored a byte at a time,
+// each byte would land in both halves of its halfword there. Even addresses
+// and an even length move in halfwords.
+static void memmove_backward_is_safe_in_video_memory(void) {
+    unsigned short* tiles = (unsigned short*)0x06004000; // background tiles the tests don't show
+    unsigned short saved[24];
+    for (unsigned i = 0; i < 24; i++) {
+        saved[i] = tiles[i];
+        tiles[i] = (unsigned short)(0x1234 + i * 0x0101);
+    }
+    p_memmove(tiles + 4, tiles, 16 * 2);
+    for (unsigned i = 0; i < 16; i++)
+        CHECK(tiles[4 + i] == (unsigned short)(0x1234 + i * 0x0101));
+    CHECK(tiles[20] == (unsigned short)(0x1234 + 20 * 0x0101)); // past the end: untouched
+    for (unsigned i = 0; i < 24; i++)
+        tiles[i] = saved[i];
+}
+
 static void zero_length_calls_touch_nothing(void) {
     unsigned char src[4] = {1, 2, 3, 4}, dst[4] = {9, 9, 9, 9};
     CHECK(p_memcpy(dst, src, 0) == dst);
@@ -131,6 +149,7 @@ static void strlen_counts_chars(void) {
 TEST_SUITE(libc_tests, "libc", {"memcpy_copies_unaligned", memcpy_copies_unaligned},
            {"memset_fills_bytes", memset_fills_bytes},
            {"memmove_handles_overlap", memmove_handles_overlap},
+           {"memmove_backward_is_safe_in_video_memory", memmove_backward_is_safe_in_video_memory},
            {"zero_length_calls_touch_nothing", zero_length_calls_touch_nothing},
            {"memmove_copies_forward_without_overlap", memmove_copies_forward_without_overlap},
            {"aligned_copies_handle_odd_tails", aligned_copies_handle_odd_tails},

@@ -61,6 +61,16 @@ void* memmove(void* dst, const void* src, size_t n) {
     const unsigned char* s = src;
     if (d <= s || d >= s + n)
         return tonccpy(dst, src, n); // tonccpy copies forward
+    // Backward, in halfwords when everything is even: video memory stores 16
+    // bits at a time, and a byte stored there lands in both halves of its
+    // halfword. (tonccpy never stores a byte there either.)
+    if ((((uintptr_t)dst | (uintptr_t)src | n) & 1) == 0) {
+        u16* d16 = dst;
+        const u16* s16 = src;
+        for (size_t k = n / 2; k--;)
+            d16[k] = s16[k];
+        return dst;
+    }
     while (n--)
         d[n] = s[n];
     return dst;
