@@ -209,9 +209,11 @@ u32 frame_cpu_cycles(void) {
     return last_frame_cycles;
 }
 
-u32 frame_cpu_permille(void) {
+// ARM code: by a constant, the divisions are multiplies there. Thumb code
+// calls the software divider for them, about 400 cycles for the usual one.
+SERVAL_ARM u32 frame_cpu_permille(void) {
     u32 cycles = last_frame_cycles;
-    if (cycles <= 0xFFFFFFFFu / 1000) // one (software) division for normal frames
+    if (cycles <= 0xFFFFFFFFu / 1000) // no division for normal frames
         return cycles * 1000 / FRAME_BUDGET_CYCLES;
     // Over ~15 budgets, cycles * 1000 would overflow 32 bits: split it.
     return cycles / FRAME_BUDGET_CYCLES * 1000 +

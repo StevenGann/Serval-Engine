@@ -6,8 +6,10 @@
 #include "serval/debug.h"
 #include "serval/ecs.h"
 #include "serval/map.h"
+#include "serval/math.h"
 #include "serval/path.h"
 #include "serval/physics.h"
+#include "serval/random.h"
 #include "serval/text.h"
 
 #include <tonc.h>
@@ -90,6 +92,34 @@ static void systems_skip_other_entities_cheaply(void) {
     CHECK_TIMING(t1 - t0 < 1400 && t2 - t1 < 1400 && t3 - t2 < 1400);
 }
 
+// What the fixed-point helpers cost game code (Thumb, in ROM), 16 calls of
+// each with operands the compiler cannot see through. Thumb has no long
+// multiply, so fx_mul() and random_range() call __aeabi_lmul, which the
+// engine provides as ARM code (src/gba/libc.c; libgcc's is six Thumb
+// multiplies), and fx_div() divides in 32 bits when the dividend allows it.
+static void math_helper_costs(void) {
+    static volatile FIXED operands[4] = {FX(3) + 77, FX(-41) / 7, FX(900), FX(5) / 3};
+    FIXED sum = 0;
+    u32 t0 = cycles();
+    for (u32 k = 0; k < 16; k++)
+        sum += fx_mul(operands[k & 3], operands[(k + 1) & 3]);
+    u32 t1 = cycles();
+    for (u32 k = 0; k < 16; k++)
+        sum += fx_div(operands[k & 3], operands[(k + 1) & 3]);
+    u32 t2 = cycles();
+    for (u32 k = 0; k < 16; k++)
+        sum += random_range(0, operands[2]);
+    u32 t3 = cycles();
+    for (u32 k = 0; k < 16; k++)
+        sum += fx_div(operands[k & 3] << 10, operands[(k + 1) & 3]); // past 32 bits: the long way
+    u32 t4 = cycles();
+    operands[0] = sum;
+    debug_log(text_format("math: per call, fx_mul %u cycles, fx_div %u (%u with a dividend "
+                          "past 16,384), random_range %u",
+                          (t1 - t0) / 16, (t2 - t1) / 16, (t4 - t3) / 16, (t3 - t2) / 16));
+    CHECK_TIMING((t1 - t0) / 16 < 150 && (t2 - t1) / 16 < 900);
+}
+
 // 32 bodies bouncing around a 100x100 box, half of them on the floor.
 #define BODIES 32
 
@@ -156,4 +186,4 @@ static void physics_loop_costs(void) {
 TEST_SUITE(gba_ecs_cost_tests, "gba_ecs_cost",
            {"count_and_gather_are_cheap", count_and_gather_are_cheap},
            {"systems_skip_other_entities_cheaply", systems_skip_other_entities_cheaply},
-           {"physics_loop_costs", physics_loop_costs});
+           {"math_helper_costs", math_helper_costs}, {"physics_loop_costs", physics_loop_costs});

@@ -24,6 +24,16 @@ void* memmove(void* dst, const void* src, size_t n);
 int memcmp(const void* a, const void* b, size_t n);
 size_t strlen(const char* s);
 
+// a * b in 64 bits, which Thumb code calls for every (int64_t)a * b: it has
+// no long multiply (fx_mul(), random_range(), the VM's FXMUL). As ARM code it
+// is one, and two short ones for the high words; libgcc's, written for
+// Thumb, does six multiplies and costs about twice as much. In ROM: from
+// IWRAM it would be reached through a veneer that costs what IWRAM saves.
+long long __aeabi_lmul(long long a, long long b);
+__attribute__((target("arm"))) long long __aeabi_lmul(long long a, long long b) {
+    return (long long)((unsigned long long)a * (unsigned long long)b);
+}
+
 void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
     if (n >= WORDS_FROM && (((uintptr_t)dst | (uintptr_t)src) & 3) == 0) {
         size_t words = n / 4;

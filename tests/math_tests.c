@@ -20,6 +20,24 @@ static void fixed_multiply_and_divide(void) {
     CHECK(fx_div(-FX(9), FX(3)) == -FX(3));
 }
 
+// fx_div() divides in 32 bits when the dividend is under 16,384 either way
+// and in 64 otherwise: the same quotient on both sides of that limit, for
+// every sign, and for the divisors that would overflow a careless 32-bit
+// path (-1, and a fraction under 1).
+static void fixed_divide_agrees_across_its_two_paths(void) {
+    static const FIXED dividends[] = {0,         1,        -1,        255,       FX(100) + 3,
+                                      0x3FFFFF,  0x400000, 0x400001,  -0x3FFFFF, -0x400000,
+                                      -0x400001, 0x7FFFFF, -0x800000, FX(40000), -FX(40000)};
+    static const FIXED divisors[] = {1,      -1,        3,       -7,           FX(1),
+                                     -FX(1), FX(1) / 3, FX(250), -FX(1000) - 1};
+    for (u32 a = 0; a < sizeof dividends / sizeof dividends[0]; a++) {
+        for (u32 b = 0; b < sizeof divisors / sizeof divisors[0]; b++) {
+            FIXED expected = (FIXED)(((int64_t)dividends[a] * FX_ONE) / divisors[b]);
+            CHECK(fx_div(dividends[a], divisors[b]) == expected);
+        }
+    }
+}
+
 static void sine_and_cosine(void) {
     CHECK(fx_sin(0) == 0 && fx_cos(0) == FX(1));
     CHECK(fx_sin(ANGLE_DEG(90)) == FX(1) && fx_cos(ANGLE_DEG(90)) == 0);
@@ -206,6 +224,7 @@ static void fx_length_matches_hypot(void) {
 
 TEST_SUITE(math_tests, "math", {"int_helpers", int_helpers},
            {"fixed_multiply_and_divide", fixed_multiply_and_divide},
+           {"fixed_divide_agrees_across_its_two_paths", fixed_divide_agrees_across_its_two_paths},
            {"sine_and_cosine", sine_and_cosine},
            {"angle_of_axes_and_diagonals", angle_of_axes_and_diagonals},
            {"angle_of_matches_atan2", angle_of_matches_atan2},
