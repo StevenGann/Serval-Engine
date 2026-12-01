@@ -3405,6 +3405,58 @@ static void properties_of_dead_entities(void) {
     CHECK_WARNED(before, 1);
 }
 
+// GETP and SETP skip the liveness check for the entity the last one found
+// alive, within one run of a handler. What happens between runs must not be
+// skipped: an entity destroyed while a behaviour waits, its slot taken by
+// another, reads 0 through the old handle (the new entity's X is not it), and
+// a write through it is dropped.
+static void a_handle_is_checked_again_after_a_wait(void) {
+    reset();
+    blob_begin(1, 0, GLOBALS);
+    handler(0, VM_EV_CREATE);
+    ldg(0);         //
+    getp(VM_P_X);   // found alive
+    stg(1);         // glob[1] = 7
+    ldg(0);         //
+    getp(VM_P_Y);   // the same entity again: not checked
+    stg(2);         // glob[2] = 3
+    wait_frames(1); //
+    ldg(0);         // destroyed meanwhile
+    getp(VM_P_X);   // warns: 0
+    stg(3);         // glob[3] = 0
+    ldg(0);         //
+    push8(5);       //
+    setp(VM_P_X);   // dropped
+    op(VM_OP_HALT); //
+    CHECK(load());
+    Entity first = entity_create(C_POS);
+    u32 i = entity_index(first);
+    pos_x[i] = 7;
+    pos_y[i] = 3;
+    vm_set_global(0, first);
+    vm_set_global(3, 99);
+    start(0);
+    vm_step();
+    CHECK(vm_global(1) == 7 && vm_global(2) == 3 && !vm_idle());
+    entity_destroy(first);
+    Entity second = ENTITY_NONE; // the next entity to get the slot
+    for (u32 k = 0; k < 2 * MAX_ENT && second == ENTITY_NONE; k++) {
+        Entity e = entity_create(C_POS);
+        if (entity_index(e) == i)
+            second = e;
+        else
+            entity_destroy(e);
+    }
+    CHECK(second != ENTITY_NONE && second != first); // the slot, another generation
+    pos_x[i] = 44;
+    u32 before = debug_warning_count();
+    vm_step();
+    vm_step();
+    CHECK(vm_idle());
+    CHECK(vm_global(3) == 0 && pos_x[i] == 44);
+    CHECK_WARNED(before, 1);
+}
+
 // vm.md "Entities": a property whose component the entity lacks warns (once,
 // for SETP and GETP alike), but still reads and writes the array.
 // vm.md "Entity cells": a cell is an entity only within 0..0xFFFF, and a handle
@@ -6989,6 +7041,7 @@ TEST_SUITE(
     {"self_and_other", self_and_other},
     {"properties_read_and_write_the_ecs", properties_read_and_write_the_ecs},
     {"properties_of_dead_entities", properties_of_dead_entities},
+    {"a_handle_is_checked_again_after_a_wait", a_handle_is_checked_again_after_a_wait},
     {"properties_of_handles_past_the_pool", properties_of_handles_past_the_pool},
     {"property_without_its_component_warns", property_without_its_component_warns},
     {"body_size_properties", body_size_properties}, {"read_only_properties", read_only_properties},

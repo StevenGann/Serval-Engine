@@ -613,9 +613,49 @@ static int prop_slot(u32 prop, Entity e, s32 cell, PropUser user) {
     return (int)i;
 }
 
+// The entity that the last GETP or SETP found alive, while it can be relied
+// on: a handler reads and writes several properties of one entity (self,
+// mostly), and finding the same handle alive each time was most of what an
+// access cost (a third of scriptmark's VM time). Nothing destroys an entity
+// or detaches one while execute() runs its ops, except what an engine call
+// or a debugger may do: execute() forgets the entity when it starts and after
+// SYS, SPAWN, KILL and BRK. `cell` is -1 for none, which no entity's cell is.
+static struct {
+    s32 cell;
+    u8 slot;
+    bool fields; // also found attached: its instance fields can be used
+} checked = {-1, 0, false};
+
+static inline void forget_checked(void) {
+    checked.cell = -1;
+}
+
 // The slot for GETP or SETP of `prop` on the entity in `cell`, as prop_slot.
 static int op_prop_slot(u32 prop, s32 cell, u32 at) {
-    return prop_slot(prop, cell_entity(cell), cell, (PropUser){NULL, at});
+    const bool field = prop >= VM_P_FIELD0 && prop < VM_P_FIELD0 + VM_FIELDS;
+    if (cell == checked.cell && cell >= 0) {
+        u32 i = checked.slot;
+#ifdef SERVAL_DEBUG // the component's warning is per property
+        if (prop < VM_P_COUNT && ent_has(i, prop_component[prop]))
+            return (int)i;
+#else
+        if (prop < VM_P_COUNT)
+            return (int)i;
+#endif
+        if (field && checked.fields)
+            return (int)i;
+    }
+    int i = prop_slot(prop, cell_entity(cell), cell, (PropUser){NULL, at});
+    if (i >= 0) {
+        if (cell != checked.cell) {
+            checked.cell = cell;
+            checked.slot = (u8)i;
+            checked.fields = field;
+        } else if (field) {
+            checked.fields = true;
+        }
+    }
+    return i;
 }
 
 // True (warning) if `prop` is one the engine owns, which a write must refuse
@@ -1220,6 +1260,7 @@ static u32 execute(Context* c, bool reaction) {
     u32 at = pc; // the current op's offset, for warnings
     (void)at;    // (release builds have none)
     c->r.state = CTX_RUNNING;
+    forget_checked(); // entities may have died since the last run
 
 // pc is at most size here (the opcode at pc - 1 was inside the blob).
 #define OPERAND(n)                                                                                 \
@@ -1597,6 +1638,7 @@ static u32 execute(Context* c, bool reaction) {
             pc += 2;
             s32 y = st[--sp], x = st[--sp];
             st[sp++] = spawn(object, x, y, at);
+            forget_checked(); // a spawn can rebind a slot
             if (c->r.state != CTX_RUNNING)
                 return VM_OPS_PER_SLICE - left; // halted from outside (cannot happen today)
             break;
@@ -1615,6 +1657,7 @@ static u32 execute(Context* c, bool reaction) {
                           at, (int)cell);
             else
                 enqueue(e, ENTITY_NONE, VM_EV_DESTROY);
+            forget_checked(); // (destroyed when the queue drains, not here)
             break;
         }
         case VM_OP_NEXTI: {
@@ -1648,6 +1691,7 @@ static u32 execute(Context* c, bool reaction) {
             for (u32 k = 0; k < n; k++)
                 args[k] = st[sp + k];
             s32 result = sys_call(fn, args);
+            forget_checked(); // an engine call may destroy or detach
             if (c->r.state != CTX_RUNNING)
                 return VM_OPS_PER_SLICE - left; // halted from outside (cannot happen today)
             if (SYS_RESULT(fn))
@@ -1663,7 +1707,8 @@ static u32 execute(Context* c, bool reaction) {
             // one op counted), and a script's own BRK goes on after itself.
             // With no debugger the agent logs, as below.
             op = link_brk(c, at, sp, fp);
-            code = blob; // a copy made while parked runs at once
+            forget_checked(); // a debugger may change anything while parked
+            code = blob;      // a copy made while parked runs at once
             size = blob_size;
             if (op != VM_OP_BRK)
                 goto dispatch;
