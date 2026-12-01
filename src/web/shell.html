@@ -155,9 +155,13 @@
     Enter: BUTTON.START, Backspace: BUTTON.SELECT,
   };
   let keyboard = 0, touchButtons = 0, dpad = 0;
+  // Presses since the game last read the buttons, which it does once a frame:
+  // a tap that begins and ends between two reads is held for the next one, or
+  // the game would never see it.
+  let pressed = 0;
   addEventListener("keydown", e => {
     if (e.code === "KeyF" && !e.repeat) return toggleFullscreen();
-    if (KEYS[e.code]) { keyboard |= KEYS[e.code]; e.preventDefault(); }
+    if (KEYS[e.code]) { keyboard |= KEYS[e.code]; pressed |= KEYS[e.code]; e.preventDefault(); }
   });
   addEventListener("keyup", e => { if (KEYS[e.code]) keyboard &= ~KEYS[e.code]; });
   addEventListener("blur", () => { keyboard = 0; });
@@ -187,7 +191,7 @@
     const bit = BUTTON[el.dataset.button];
     const pointers = new Set();
     const update = () => { el.classList.toggle("on", pointers.size > 0); touchButtons = pointers.size ? touchButtons | bit : touchButtons & ~bit; };
-    el.addEventListener("pointerdown", e => { pointers.add(e.pointerId); el.releasePointerCapture(e.pointerId); update(); e.preventDefault(); });
+    el.addEventListener("pointerdown", e => { pointers.add(e.pointerId); el.releasePointerCapture(e.pointerId); update(); pressed |= bit; e.preventDefault(); });
     for (const type of ["pointerup", "pointercancel", "pointerleave"])
       el.addEventListener(type, e => { pointers.delete(e.pointerId); update(); });
   }
@@ -206,7 +210,7 @@
     }
     dpadEl.classList.toggle("on", dpadPointers.size > 0);
   }
-  dpadEl.addEventListener("pointerdown", e => { dpadEl.setPointerCapture(e.pointerId); dpadPointers.set(e.pointerId, [e.clientX, e.clientY]); updateDpad(); e.preventDefault(); });
+  dpadEl.addEventListener("pointerdown", e => { dpadEl.setPointerCapture(e.pointerId); dpadPointers.set(e.pointerId, [e.clientX, e.clientY]); updateDpad(); pressed |= dpad; e.preventDefault(); });
   dpadEl.addEventListener("pointermove", e => { if (dpadPointers.has(e.pointerId)) { dpadPointers.set(e.pointerId, [e.clientX, e.clientY]); updateDpad(); } });
   for (const type of ["pointerup", "pointercancel"])
     dpadEl.addEventListener(type, e => { dpadPointers.delete(e.pointerId); updateDpad(); });
@@ -217,7 +221,14 @@
       for (const k of test.keys) if (frame >= k.from && frame < k.to) mask |= k.mask;
       return mask;
     }
-    return keyboard | gamepadButtons() | touchButtons | dpad;
+    const held = keyboard | gamepadButtons() | touchButtons | dpad;
+    let mask = held | pressed;
+    pressed = 0;
+    // A tap one way and a press the other within a frame: a real pad cannot
+    // hold both, so what is held now wins.
+    for (const pair of [BUTTON.LEFT | BUTTON.RIGHT, BUTTON.UP | BUTTON.DOWN])
+      if ((mask & pair) === pair) mask = (mask & ~pair) | (held & pair);
+    return mask;
   }
 
   function toggleFullscreen() {
@@ -276,11 +287,23 @@
   addEventListener("keydown", resumeSound);
 
   // Frame pacing: one game frame per 1/59.7275 s, on the display's refresh.
-  let next = 0;
+  // A display that refreshes less often (50 Hz, a 30 Hz power-saving mode)
+  // would run the game that much slower, its sound starved: when a frame is
+  // already due as the one before it ends, it runs at once, and the display
+  // shows the second of the two. Once per refresh only, so a device too slow
+  // for the game still gets to draw.
+  let next = 0, caughtUp = false;
   function nextFrame() {
     if (test) return new Promise(resolve => setTimeout(resolve, 0));
+    const late = performance.now() - next;
+    if (next && !caughtUp && late >= 0 && late <= 250) {
+      caughtUp = true;
+      next += FRAME_MS;
+      return Promise.resolve();
+    }
     return new Promise(resolve => {
       function tick(now) {
+        caughtUp = false;
         if (!next || now - next > 250) next = now; // first frame, or back from a hidden tab
         if (now >= next - 2) { next += FRAME_MS; resolve(); } else requestAnimationFrame(tick);
       }
