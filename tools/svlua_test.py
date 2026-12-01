@@ -1906,7 +1906,7 @@ class Golden(unittest.TestCase):
                 text += f.read()
         ops = {line.split()[0] for line in text.splitlines()
                if line.startswith("    ") and not line.strip().startswith(";")}
-        for op in ("ADD", "SUB", "MUL", "NEG", "FXMUL", "FXDIV", "IDIV", "IMOD", "AND", "OR",
+        for op in ("ADD", "SUB", "MUL", "NEG", "FXMUL", "FXDIV", "IDIV", "IMOD", "SHR", "AND", "OR",
                    "XOR", "LSH", "BNOT", "EQ", "NE", "LT", "LE", "GT", "GE", "LNOT", "ENTER",
                    "LDL", "STL", "CALL", "RET", "RETV", "JMP", "JZ", "JNZ", "GETP", "SETP",
                    "LDA", "STA", "LEN", "NEXTI", "SPAWN", "KILL", "WAIT", "WAIT_ANIM",
@@ -1998,11 +1998,41 @@ class Listing(unittest.TestCase):
                           "n = MAX ~ 3": ["PUSH (MAX | 3) - (MAX & 3)"],
                           # a product of header constants may pass 32 bits, which the
                           # assembler wouldn't wrap: shifts and divisions of it run in code
-                          "n = (MAX * MAX) // 2": ["PUSH MAX * MAX", "PUSH 2", "IDIV"],
+                          "n = (MAX * MAX) // 2": ["PUSH MAX * MAX", "PUSH 1", "SHR"],
+                          "n = (MAX * MAX) // 3": ["PUSH MAX * MAX", "PUSH 3", "IDIV"],
                           "n = math.floor(MAX * 1.5)": ["PUSH MAX * 384", "PUSH 8", "SHR"],
                           "n = (MAX + 1) // 2": ["PUSH (MAX + 1) >> 1"]}.items():
             with self.subTest(stat=stat):
                 code = self.code(OBJ + f"n = 0\nb = false\nfunction A:step() {stat} end")
+                start = code.index(".handler A STEP")
+                self.assertEqual(code[start + 1:start + 1 + len(ops)], ops)
+
+    def test_division_by_a_power_of_two_is_a_mask_or_a_shift(self):
+        """% and // by a known power of two (1 to 2**30 as a cell) compile
+        to AND and SHR, which give the floored results without a division;
+        any other divisor keeps IMOD and IDIV."""
+        for stat, ops in {"n = m % 8": ["LDG M", "PUSH 7", "AND"],
+                          "n = m // 8": ["LDG M", "PUSH 3", "SHR"],
+                          "n = m % 1": ["LDG M", "PUSH 0", "AND"],
+                          "n = m // 1": ["LDG M", "PUSH 0", "SHR"],
+                          "n = m % 1073741824": ["LDG M", "PUSH 1073741823", "AND"],
+                          "n = m // 1073741824": ["LDG M", "PUSH 30", "SHR"],
+                          "f = g % 2": ["LDG G", "PUSH 511", "AND"],
+                          "f = g % 0.5": ["LDG G", "PUSH 127", "AND"],
+                          "f = g // 0.5": ["LDG G", "PUSH 7", "SHR", "PUSH 256", "MUL"],
+                          "f = m % 0.25": ["LDG M", "PUSH 256", "MUL", "PUSH 63", "AND"],
+                          # not powers of two, negative, or known only to the assembler
+                          "n = m % 6": ["LDG M", "PUSH 6", "IMOD"],
+                          "n = m // 6": ["LDG M", "PUSH 6", "IDIV"],
+                          "n = m % -8": ["LDG M", "PUSH -8", "IMOD"],
+                          "n = m // -8": ["LDG M", "PUSH -8", "IDIV"],
+                          "f = g % 0.75": ["LDG G", "PUSH 192", "IMOD"],
+                          "n = m % MAX": ["LDG M", "PUSH MAX", "IMOD"],
+                          "n = m // MAX": ["LDG M", "PUSH MAX", "IDIV"],
+                          "n = 8 % m": ["PUSH 8", "LDG M", "IMOD"]}.items():
+            with self.subTest(stat=stat):
+                code = self.code(OBJ + "n = 0\nm = 5\nf = 0.0\ng = 5.75\n"
+                                 f"function A:step() {stat} end")
                 start = code.index(".handler A STEP")
                 self.assertEqual(code[start + 1:start + 1 + len(ops)], ops)
 

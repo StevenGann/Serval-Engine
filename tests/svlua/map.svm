@@ -40,16 +40,16 @@
     GETP X                              ; map.lua:19
     PUSH 8                              ; map.lua:19
     SHR                                 ; map.lua:19 math.floor: the whole part
-    PUSH 16                             ; map.lua:19
-    IDIV                                ; map.lua:19
+    PUSH 4                              ; map.lua:19
+    SHR                                 ; map.lua:19 // a power of two
     STL 0                               ; map.lua:19
     ; 20: local my = math.floor(self.y) // 16
     SELF                                ; map.lua:20
     GETP Y                              ; map.lua:20
     PUSH 8                              ; map.lua:20
     SHR                                 ; map.lua:20 math.floor: the whole part
-    PUSH 16                             ; map.lua:20
-    IDIV                                ; map.lua:20
+    PUSH 4                              ; map.lua:20
+    SHR                                 ; map.lua:20 // a power of two
     STL 1                               ; map.lua:20
     ; 21: if map_cell(mx, my - 1) == MT_BRICK then
     LDL 0                               ; map.lua:21 mx

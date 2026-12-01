@@ -289,11 +289,11 @@ Both read the cycle counter around `vm_step()` and `vm_events()` (`vmbench.c`) a
 ```sh
 tools/bench.sh
 # scriptmark: idle VM 616 cycles a frame; the pair, no entities: 241
-# scriptmark: 600 frames: VM avg 143142 cycles a frame (50.9%), peak 213191; ops avg 627, peak 902
-# scriptmark: fit -9299 + 242.8 a op (r2 0.949); frame avg 153574; run f931533b
+# scriptmark: 600 frames: VM avg 140947 cycles a frame (50.1%), peak 211039; ops avg 627, peak 902
+# scriptmark: fit -11632 + 243.0 a op (r2 0.949); frame avg 151379; run f931533b
 # scriptmark, VM_IWRAM: idle VM 616 cycles a frame; the pair, no entities: 241
-# scriptmark, VM_IWRAM: 600 frames: VM avg 94617 cycles a frame (33.6%), peak 156363; ops avg 627, peak 902
-# scriptmark, VM_IWRAM: fit -37437 + 210.3 a op (r2 0.918); frame avg 105049; run f931533b
+# scriptmark, VM_IWRAM: 600 frames: VM avg 90478 cycles a frame (32.2%), peak 152267; ops avg 627, peak 902
+# scriptmark, VM_IWRAM: fit -41715 + 210.5 a op (r2 0.918); frame avg 100910; run f931533b
 # fireflies: 3670 frames: VM avg 16680 cycles a frame (5.9%), peak 45471; ops avg 37, peak 158
 # fireflies: fit 7376 + 249.7 a op (r2 0.897); frame avg 43598; run f16dd6ee
 ```
@@ -309,6 +309,7 @@ The fit's first number is what a frame costs whatever its ops (the scheduler's v
 | 2026-11-30 | `1ac32ff` | Release | 616 | 143,384 | −9,312 + 243.2 | 16,509 | 7,390 + 244.7 | `GETP` and `SETP` skip the liveness check for the entity the last one found alive, until the handler's run ends or a `SYS`, `SPAWN`, `KILL` or `BRK` (before, on the same day's tree: scriptmark 148,726, fireflies 16,399 at the start of the day). scriptmark's handlers read and write several properties of one entity (−3.6%); fireflies' call the engine between most of theirs and gain nothing (+0.7%, within what code layout moves) |
 | 2026-12-01 | `6870f0c` | Release | 616 | 143,142; with `VM_IWRAM` 94,617 | −9,299 + 242.8; with `VM_IWRAM` −37,437 + 210.3 | 16,680; with `VM_IWRAM` 14,737 | 7,376 + 249.7 | `serval_add_rom()`'s `VM_IWRAM`: the common ops (stack, locals, globals, arithmetic, compares, jumps, calls, properties) run as ARM code in IWRAM, 2,332 bytes of it, in a ROM that asks; everything else, and every fault, is still the interpreter's ([vm.md](vm.md#where-the-interpreter-runs)). scriptmark −34%, fireflies −12% (measured with its benchmark made with the keyword for the occasion; it mostly calls the engine). Without the keyword a ROM links none of it, and its interpreter is what it was (143,384 and 16,509 the commit before: what code layout moves). Run checksums unchanged either way, and bunnymark (avg 66,506) |
 | 2026-12-01 | `6870f0c` | RelWithDebInfo | 608 | 168,189; with `VM_IWRAM` 100,291 | −8,374 + 281.2; with `VM_IWRAM` −37,004 + 218.7 | 18,642 | 7,994 + 285.7 | The same with debug checks: −40% with the keyword (2,408 bytes of IWRAM); without it 167,445 and 18,387 the commit before |
+| 2026-12-01 | `PENDING` | Release | 616 | 140,947; with `VM_IWRAM` 90,478 | −11,632 + 243.0; with `VM_IWRAM` −41,715 + 210.5 | 16,680 | 7,376 + 249.7 | The compiler (`svlua.py`) turns `%` and `//` by a constant power of two into `AND` and `SHR` ([lua.md](lua.md#what-compiles-to-what)): the same results as the floored `IMOD` and `IDIV` without the division, and with `VM_IWRAM` in the fast ops. One line of `scriptmark.lua` has one (`self.age % 64`, each bouncer's Step): −1.5%, −4.4% with `VM_IWRAM`. `fireflies.lua` has none. The blobs change, the scripts' work doesn't: run checksums unchanged |
 
 ## Memory use
 

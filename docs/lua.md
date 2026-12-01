@@ -96,7 +96,7 @@ The compiler infers a static type for every expression and variable; mixing type
 | `+ - *` on integers; unary `-` | `ADD SUB MUL NEG` |
 | `+ - *` on fixed | `ADD SUB FXMUL` (integers converted with a multiply by 256, folded for constants; a fixed times an integer is a plain `MUL`) |
 | `/` | `FXDIV` |
-| `//`, `%` | `IDIV`, `IMOD` (floored, as Lua's) |
+| `//`, `%` | `IDIV`, `IMOD` (floored, as Lua's); by a constant power of two (1 to 2^30 as a cell: `8`, `0.5`), `SHR` and `AND`, which give the same results without a division (`x // 16` is `PUSH 4`, `SHR`; `x % 8` is `PUSH 7`, `AND`) |
 | `& \| ~ <<`, unary `~` | `AND OR XOR LSH BNOT`; `a >> b` is `LSH a, -b` |
 | `== ~= < <= > >=` | `EQ NE LT LE GT GE` (booleans) |
 | `and or not` | jumps; `LNOT` |

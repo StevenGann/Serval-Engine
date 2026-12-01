@@ -88,8 +88,8 @@ probe_room_start_for1_end:              ; arrays.lua:14
     STG TOTAL                           ; arrays.lua:18
     ; 19: scores[total % 8 + 1], total = total, 0   -- the index is taken before total changes
     LDG TOTAL                           ; arrays.lua:19
-    PUSH 8                              ; arrays.lua:19
-    IMOD                                ; arrays.lua:19
+    PUSH 7                              ; arrays.lua:19 a power of two less one
+    AND                                 ; arrays.lua:19 % a power of two
     STL 1                               ; arrays.lua:19
     LDG TOTAL                           ; arrays.lua:19
     PUSH 0                              ; arrays.lua:19

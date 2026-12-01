@@ -4942,6 +4942,8 @@ class FuncGen:
             self.expr(e.left)
             self.expr(e.right)
             self.op("FXDIV", e)
+        elif op in ("//", "%") and self.by_power_of_two(e):
+            pass
         else:
             want = FIXED if ty == FIXED else None
             self.expr(e.left, want)
@@ -4955,6 +4957,32 @@ class FuncGen:
             if op == "//" and ty == FIXED:  # Lua's float // is a whole float
                 self.op(f"PUSH {FX_ONE}", e)
                 self.op("MUL", e, "to fixed point")
+
+    def by_power_of_two(self, e):
+        """a % c and a // c where c is a known power of two, 1 to 2**30 as
+        a cell (a fixed 0.5 is the cell 128): a mask and an arithmetic
+        shift give exactly what the floored IMOD and IDIV do, negative a
+        included, without the VM's division. False, with no code, for
+        any other divisor."""
+        c = e.right.const
+        if c is None or c.value is None or c.ty not in (INT, FIXED):
+            return False
+        fixed = e.ty == FIXED
+        cell = c.value * FX_ONE if fixed and c.ty == INT else c.value
+        k = _log2(cell)
+        if k is None or k > 30:
+            return False
+        self.expr(e.left, FIXED if fixed else None)
+        if e.op == "%":
+            self.op(f"PUSH {cell - 1}", e.right, "a power of two less one")
+            self.op("AND", e, "% a power of two")
+        else:
+            self.op(f"PUSH {k}", e.right)
+            self.op("SHR", e, "// a power of two")
+            if fixed:  # Lua's float // is a whole float
+                self.op(f"PUSH {FX_ONE}", e)
+                self.op("MUL", e, "to fixed point")
+        return True
 
     def g_Call(self, e):
         self.call(e, discard=False)
