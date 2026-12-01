@@ -15,9 +15,19 @@
 #ifdef SERVAL_GBA
 #define SERVAL_ARM __attribute__((target("arm")))
 #define SERVAL_IWRAM_TEXT __attribute__((section(".iwram.text"), target("arm")))
+// IWRAM code in a section of its own (`name`, the function's): the linker
+// keeps or drops a section whole, so functions that share one all come with
+// whichever of them a game calls, and with the data they use. _OWN_CODE for
+// functions games call (as SERVAL_IWRAM_CODE), _OWN_TEXT for static ones.
+#define SERVAL_IWRAM_OWN_CODE(name)                                                                \
+    __attribute__((section(".iwram.text." #name), long_call, target("arm"), noinline))
+#define SERVAL_IWRAM_OWN_TEXT(name)                                                                \
+    __attribute__((section(".iwram.text." #name), target("arm"), noinline))
 #else
 #define SERVAL_ARM
 #define SERVAL_IWRAM_TEXT
+#define SERVAL_IWRAM_OWN_CODE(name)
+#define SERVAL_IWRAM_OWN_TEXT(name)
 #endif
 
 // The shadow OAM: rebuilt from draw calls every frame and copied to OAM in

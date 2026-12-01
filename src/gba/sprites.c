@@ -773,9 +773,10 @@ draw_affine(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, u32
 // there is no transform). Kept out of line (but in IWRAM) so the render loops stay as fast
 // as before for the usual plain sprites. Scales are 8.8 with 256 normal size;
 // 0 draws nothing.
-static SERVAL_IWRAM_TEXT __attribute__((noinline)) void
-draw_transformed(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, u32 angle,
-                 s32 scale_x, s32 scale_y) {
+static SERVAL_IWRAM_OWN_TEXT(draw_transformed) void draw_transformed(u32 id, const SpriteDraw* d,
+                                                                     u32 frame, int x, int y,
+                                                                     u32 flags, u32 angle,
+                                                                     s32 scale_x, s32 scale_y) {
     if ((flags & SPRITE_HIDDEN) || scale_x == 0 || scale_y == 0)
         return;
     if (frame >= d->frame_count && frame < d->meta_frames) {
@@ -868,8 +869,9 @@ static ROM_CALL void draw_streamed(u32 id, u32 frame, int x, int y, u32 flags, u
 }
 
 // draw_transformed for entity i, at (x, y) on the screen.
-static SERVAL_IWRAM_TEXT __attribute__((noinline)) void draw_entity_transformed(u32 i, int x, int y,
-                                                                                u32 flags) {
+static SERVAL_IWRAM_OWN_TEXT(draw_entity_transformed) void draw_entity_transformed(u32 i, int x,
+                                                                                   int y,
+                                                                                   u32 flags) {
     u32 id = spr_id[i];
     s32 scale = flags & SPRITE_SCALED ? spr_scale[i] : FX_ONE;
     draw_transformed(id, &sprite_draws[id], spr_frame[i], x, y, flags, spr_angle[i], scale, scale);
@@ -950,7 +952,8 @@ static inline SERVAL_ARM __attribute__((always_inline)) void draw_entity(u32 i, 
         draw(id, &sprite_draws[id], spr_frame[i], x, y, flags, false);
 }
 
-SERVAL_IWRAM_CODE void sprite_draw(u16 sprite_id, u8 frame, int x, int y, u16 flags) {
+SERVAL_IWRAM_OWN_CODE(sprite_draw)
+void sprite_draw(u16 sprite_id, u8 frame, int x, int y, u16 flags) {
     if (flags & SPRITE_HIDDEN)
         return;
     if (sprite_id < serval_sprite_count)
@@ -959,8 +962,8 @@ SERVAL_IWRAM_CODE void sprite_draw(u16 sprite_id, u8 frame, int x, int y, u16 fl
         DRAW_REJECTED(sprite_id, frame);
 }
 
-SERVAL_IWRAM_CODE void sprite_draw_rotated(u16 sprite_id, u8 frame, int x, int y, u16 angle,
-                                           u16 flags) {
+SERVAL_IWRAM_OWN_CODE(sprite_draw_rotated)
+void sprite_draw_rotated(u16 sprite_id, u8 frame, int x, int y, u16 angle, u16 flags) {
     if (flags & SPRITE_HIDDEN)
         return;
     if (angle == 0) // no rotation: no matrix needed
@@ -1069,7 +1072,7 @@ void serval_count_scanlines(SpriteStats* stats) {
     stats->busiest_line = (u16)(busiest < 0xFFFF ? busiest : 0xFFFF);
 }
 
-SERVAL_IWRAM_CODE void sys_render(void) {
+SERVAL_IWRAM_OWN_CODE(sys_render) void sys_render(void) {
     const int camera_x = serval_camera_x, camera_y = serval_camera_y;
     for (u32 i = 0; i < MAX_ENT; i++) {
         if ((ent_mask[i] & (C_POS | C_SPR)) == (C_POS | C_SPR))
@@ -1117,7 +1120,7 @@ counting_pass(const u8* from, u8* to, u32 n, u32 shift, u32 low, u32 count) {
         to[buckets.start[((depth_key[from[k]] - low) >> shift) & 0xFF]++] = from[k];
 }
 
-SERVAL_IWRAM_CODE void sys_render_by_depth(void) {
+SERVAL_IWRAM_OWN_CODE(sys_render_by_depth) void sys_render_by_depth(void) {
     u32 n = 0, low = 0xFFFF, high = 0, previous = 0;
     bool in_order = true;
     for (u32 i = 0; i < MAX_ENT; i++) {

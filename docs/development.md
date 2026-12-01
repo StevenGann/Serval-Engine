@@ -272,6 +272,7 @@ The result is deterministic for a given build, so any change in the number comes
 | 2026-11-30 | `317c16a` | 68,041 | 24.2% | `frame_end()` hides only the OAM entries a busier frame before left visible, not every unused one (before: avg 68,026, peak 72,007; after: peak 72,022). bunnymark, which draws all 128, pays for keeping last frame's count (\~+15); the gain is for games that draw few sprites, which hid up to 128 entries a frame in a ROM loop, and is not measured here |
 | 2026-11-30 | `317c16a` | 68,041 | 24.2% | `sys_animate`, `sys_path` and `sys_map_movement` gather their entities with `ecs_gather()` (before and after: avg 68,041, peak 72,022; bunnymark calls none of them). Their own loops over the 128 masks, Thumb code in ROM, cost a pool with none of their entities 4,285, 9,444 and 10,171 cycles a frame; now 1,058, 1,032 and 1,124 (`tests/rom/ecs_cost_tests.c`, release). IWRAM +116 bytes in a game that calls one of them and not `ecs_gather()` itself (platformer); none in shmup |
 | 2026-11-30 | `317c16a` | 68,041 | 24.2% | Collision lookups skip the list of `map_set_cell()` changes for a cell that shares no row or column (by their low five bits) with one (bunnymark has no map: avg 68,041, peak 72,022 before and after). A map body on flat ground with 30 cells changed elsewhere in the room: 1,789 → 1,204 cycles a frame; with none, 1,086 as before (`tests/rom/map_movement_cost_tests.c`, release). A lookup in a changed row and column scans the list as before |
+| 2026-11-30 | `317c16a` | 68,041 | 24.2% | The sprite drawing's IWRAM functions each in a section of their own (before and after: avg 68,041, peak 72,022). No cycles: IWRAM, 608 to 5,224 bytes less in every example (`hello` 9,664 → 4,440; [Memory use](#memory-use)) |
 
 ## Script benchmark
 
@@ -302,32 +303,32 @@ The fit's first number is what a frame costs whatever its ops (the scheduler's v
 
 ## Memory use
 
-IWRAM (32 KB, the fast RAM) holds the engine's hot code, the ECS pools, the shadow OAM and the stack, and is shared with the game. Unused engine code is dropped at link time (`--gc-sections`), so use depends on the features a game calls. Measured with `arm-none-eabi-size -A` on the `.elf` files (`.iwram`, code and initialized data, plus `.bss`; the games' own data included, the stack not): release builds and debug builds (the `gba-debug` preset: CMake's Debug configuration, -O0) after the examples' art pass (November 2026; earlier measurements in the paragraph below the table), with every planned function implemented. A ROM may use up to 30,464 bytes ([below](#debug-builds)):
+IWRAM (32 KB, the fast RAM) holds the engine's hot code, the ECS pools, the shadow OAM and the stack, and is shared with the game. Unused engine code is dropped at link time (`--gc-sections`), so use depends on the features a game calls. Measured with `arm-none-eabi-size -A` on the `.elf` files (`.iwram`, code and initialized data, plus `.bss`; the games' own data included, the stack not): release builds and debug builds (the `gba-debug` preset: CMake's Debug configuration, -O0) after the sprite drawing's functions each got an IWRAM section of their own (30 November 2026; earlier measurements in the paragraph below the table), with every planned function implemented. A ROM may use up to 30,464 bytes ([below](#debug-builds)):
 
 | Example | Release | Debug |
 | --- | --- | --- |
-| `hello` | 9,668 bytes | 14,888 bytes |
-| `effects` | 11,844 bytes | 17,580 bytes |
-| `racer` | 12,544 bytes | 18,292 bytes |
-| `den` | 12,712 bytes | 18,240 bytes |
-| `servle` | 14,036 bytes | 20,016 bytes |
-| `life` | 14,676 bytes | 19,472 bytes |
-| `survivors` | 15,976 bytes | 22,104 bytes |
-| `voxel` | 19,936 bytes | 25,308 bytes |
-| `raycaster` | 16,012 bytes | 25,560 bytes |
-| `shmup` | 16,428 bytes | 22,672 bytes |
-| `blackjack` | 17,916 bytes | 23,528 bytes |
-| `rhythm` | 19,764 bytes | 25,336 bytes |
-| `pong` | 20,296 bytes | 25,916 bytes |
-| `bunnymark` | 20,332 bytes | 25,936 bytes |
-| `fireflies` | 20,368 bytes | 26,344 bytes |
-| `jukebox` | 20,628 bytes | 26,548 bytes |
-| `asteroids` | 21,008 bytes | 27,136 bytes |
-| `boardgames` | 21,096 bytes | 18,636 bytes |
-| `platformer` | 21,436 bytes | 27,068 bytes |
-| `breakout` | 21,948 bytes | 27,788 bytes |
+| `hello` | 4,440 bytes | 6,692 bytes |
+| `effects` | 6,640 bytes | 9,408 bytes |
+| `racer` | 7,332 bytes | 10,116 bytes |
+| `den` | 7,656 bytes | 10,368 bytes |
+| `life` | 9,464 bytes | 11,288 bytes |
+| `raycaster` | 10,792 bytes | 17,372 bytes |
+| `servle` | 12,916 bytes | 17,252 bytes |
+| `rhythm` | 14,560 bytes | 17,160 bytes |
+| `voxel` | 14,712 bytes | 17,120 bytes |
+| `survivors` | 15,252 bytes | 20,372 bytes |
+| `shmup` | 15,708 bytes | 20,940 bytes |
+| `blackjack` | 15,868 bytes | 19,924 bytes |
+| `boardgames` | 15,892 bytes | 10,460 bytes |
+| `jukebox` | 17,744 bytes | 20,804 bytes |
+| `pong` | 17,984 bytes | 21,652 bytes |
+| `asteroids` | 18,696 bytes | 22,872 bytes |
+| `bunnymark` | 19,212 bytes | 23,172 bytes |
+| `platformer` | 19,240 bytes | 23,204 bytes |
+| `fireflies` | 19,244 bytes | 23,580 bytes |
+| `breakout` | 21,340 bytes | 26,456 bytes |
 
-At `b7c86d4`, before the sound features, the release builds were 4-24 bytes larger (`hello` 9,660, `breakout` 21,884): the wave channel moved the PSG's voices to EWRAM, and Maxmod's hooks add 8 bytes. At `8801ead`, the API freeze's last code change, they were 56-96 bytes smaller (`hello` 9,564, `breakout` 21,800): kinematic bodies and the planned features since (below). At `01fd31b` the release builds were within 300 bytes of `8801ead`'s. `platformer`'s row was measured again when it grew to four stages (it was 21,328 and 26,592 bytes): its spawn list moved to EWRAM, beside the level's cells and the map layers it now builds there, and the stages' code and data add almost nothing to IWRAM. `servle` was measured when it was added, with `main` at `6cdbaf5` merged in, and `racer` when it was added (its raster effect's loop and the PSG's music player included; its tables and pictures are in EWRAM), `den` when it was added (no IWRAM code of its own: 5,284 bytes of `.iwram`, the engine's, and 7,428 of `.bss`; its art is ROM data, 170,524 bytes of ROM in all in release, padded to a 512 KiB cartridge, and 29,560 bytes of EWRAM hold the pet, the save, the album, the games' state and the screens' buffers), `survivors` when it was added (no IWRAM code of its own: 5,608 bytes of `.iwram`, the engine's, and 10,368 of `.bss`; its foe grid, its per-entity arrays, its slot lists and the art it draws at boot are in EWRAM, 89 KB in release), `life` when it was added (its step, its count and the rules' table in IWRAM: 6,576 bytes of `.iwram` and 8,100 of `.bss`; the two grids, the stamp and the labels' buffers are in EWRAM), `boardgames` when it was added (its hot chess code is ARM code in IWRAM, 1,432 bytes under the 22 KB it was held to; the search, the game's pictures and its save are in EWRAM, 228 KB in all), and `rhythm` when it was added (Maxmod's IWRAM included, as in `jukebox`, beside the sprite drawing that `jukebox` doesn't link; its art, its tables and its play state are in EWRAM, 79 KB in release). `jukebox` was measured again then: 408 bytes more in release and 416 in Debug than at `270bba5`, from changes before the music's position (its release build measured the same just before that was added). `fireflies` measured 21,060 bytes when it was added; its blob is now ROM data built at build time, and the boot-time assembler's label and string tables (536 bytes of IWRAM) are gone. The VM keeps its state in EWRAM, with 61 bytes of IWRAM ([vm.md](vm.md#implementation-notes)). The art pass that followed added 20-150 bytes to most examples (their pictures are built at boot in EWRAM or VRAM); four grew more by linking engine code they hadn't used: `bunnymark` (+1,880), `asteroids` (+1,924) and `pong` (+1,988) the map layer's streaming for a backdrop layer, and `jukebox` (+6,452) the sprite drawing, depth sort and entity pools for its first sprites.
+Before 30 November 2026 `sprite_draw()`, `sprite_draw_rotated()`, `sys_render()` and `sys_render_by_depth()` shared one IWRAM section, which the linker keeps or drops whole: a game that drew one sprite linked both render systems, the depth sort's buffers and the entity pools they read. With a section each (`SERVAL_IWRAM_OWN_CODE` in `src/gba/internal.h`), every example uses less, with the benchmark unchanged: `hello` 9,664 → 4,440 bytes in release, the surface games (`raycaster`, `life`, `voxel`) about 5,220 less each, `jukebox` 2,884, `bunnymark` 1,120 (it never calls `sys_render()`), `breakout` 608; the table before that change had `hello` at 9,668 and 14,888 bytes and `breakout` at 21,948 and 27,788. The measurements below are older than that change where they give sizes. At `b7c86d4`, before the sound features, the release builds were 4-24 bytes larger (`hello` 9,660, `breakout` 21,884): the wave channel moved the PSG's voices to EWRAM, and Maxmod's hooks add 8 bytes. At `8801ead`, the API freeze's last code change, they were 56-96 bytes smaller (`hello` 9,564, `breakout` 21,800): kinematic bodies and the planned features since (below). At `01fd31b` the release builds were within 300 bytes of `8801ead`'s. `platformer`'s row was measured again when it grew to four stages (it was 21,328 and 26,592 bytes): its spawn list moved to EWRAM, beside the level's cells and the map layers it now builds there, and the stages' code and data add almost nothing to IWRAM. `servle` was measured when it was added, with `main` at `6cdbaf5` merged in, and `racer` when it was added (its raster effect's loop and the PSG's music player included; its tables and pictures are in EWRAM), `den` when it was added (no IWRAM code of its own: 5,284 bytes of `.iwram`, the engine's, and 7,428 of `.bss`; its art is ROM data, 170,524 bytes of ROM in all in release, padded to a 512 KiB cartridge, and 29,560 bytes of EWRAM hold the pet, the save, the album, the games' state and the screens' buffers), `survivors` when it was added (no IWRAM code of its own: 5,608 bytes of `.iwram`, the engine's, and 10,368 of `.bss`; its foe grid, its per-entity arrays, its slot lists and the art it draws at boot are in EWRAM, 89 KB in release), `life` when it was added (its step, its count and the rules' table in IWRAM: 6,576 bytes of `.iwram` and 8,100 of `.bss`; the two grids, the stamp and the labels' buffers are in EWRAM), `boardgames` when it was added (its hot chess code is ARM code in IWRAM, 1,432 bytes under the 22 KB it was held to; the search, the game's pictures and its save are in EWRAM, 228 KB in all), and `rhythm` when it was added (Maxmod's IWRAM included, as in `jukebox`, beside the sprite drawing that `jukebox` doesn't link; its art, its tables and its play state are in EWRAM, 79 KB in release). `jukebox` was measured again then: 408 bytes more in release and 416 in Debug than at `270bba5`, from changes before the music's position (its release build measured the same just before that was added). `fireflies` measured 21,060 bytes when it was added; its blob is now ROM data built at build time, and the boot-time assembler's label and string tables (536 bytes of IWRAM) are gone. The VM keeps its state in EWRAM, with 61 bytes of IWRAM ([vm.md](vm.md#implementation-notes)). The art pass that followed added 20-150 bytes to most examples (their pictures are built at boot in EWRAM or VRAM); four grew more by linking engine code they hadn't used: `bunnymark` (+1,880), `asteroids` (+1,924) and `pong` (+1,988) the map layer's streaming for a backdrop layer, and `jukebox` (+6,452) the sprite drawing, depth sort and entity pools for its first sprites.
 
 Depth sorting by what the depths need and the metasprite hook in the drawing paths added about 350 bytes (`hello`: 9,180 at `2a3f5a1`); drawing a metasprite's pieces and counting scanlines run from ROM, and the scanline table is in EWRAM. Sprite scaling and `sprite_stats()` add about 500 bytes to every game that draws sprites (the transformed draw path, which handles rotation, scaling, hidden sprites and palettes, and the matrix keys; building a new matrix runs from ROM and `spr_scale` lives in EWRAM), and a fixed-point `body_max_fall` 128 bytes to games with bodies.
 
