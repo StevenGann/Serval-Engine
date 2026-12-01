@@ -239,7 +239,9 @@ if(SERVAL_TARGET_GBA)
     # game). Linked into every ROM as an object, so archive order can't leave
     # them unresolved. -fno-builtin and -fno-tree-loop-distribute-patterns stop
     # GCC from turning their loops back into calls to themselves.
-    add_library(serval_libc OBJECT src/gba/libc.c)
+    # divide.s: integer division, in place of libgcc's (ARM code, which from
+    # ROM takes twice the time).
+    add_library(serval_libc OBJECT src/gba/libc.c src/gba/divide.s)
     target_link_libraries(serval_libc PRIVATE tonc serval_warnings)
     target_compile_options(serval_libc PRIVATE -fno-builtin -fno-tree-loop-distribute-patterns)
 endif()

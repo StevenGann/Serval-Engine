@@ -70,6 +70,7 @@ Flat, raylib-style C API: plain functions, no hidden objects, `snake_case`, `u8`
 - `WAITCNT` must be set (3/1 + prefetch, done in `serval_init`), or all ROM code runs ~40% slower.
 - VRAM stores 16 bits at a time: a byte store there writes the byte to both halves of the halfword. Mode 4 pixels (`surface_pixels()`) must be written as `u16`/`u32`; the web build stores the single byte and hides the bug.
 - GCC turns loops into `memcpy`/`strlen` calls; `src/gba/libc.c` provides them and is linked as an object so archive order can't break it.
+- `/` and `%` call `__aeabi_idiv` and friends: the engine's (`src/gba/divide.s`, Thumb in ROM, in the same object), about half the cycles of libgcc's ARM ones run from ROM. Still 190 to 380 cycles: keep divisions out of per-entity loops.
 
 ## Verifying visuals and sound
 
