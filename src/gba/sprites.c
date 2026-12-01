@@ -64,7 +64,21 @@ typedef struct {
     u8 segment;       // the mark segment its group loaded in (see Marks below)
 } SpriteDraw;
 
-static EWRAM_BSS SpriteDraw sprite_draws[SPRITE_MAX];
+static EWRAM_BSS SpriteDraw sprite_draws[SPRITE_MAX] ALIGN4;
+
+// The record as words, for draw(): it needs nine of the fields, and the
+// record is in EWRAM, where a load of any size costs about the same, so three
+// loads of a word and shifts cost about half of nine loads of a byte or two.
+// Word 0 is attr0 and attr1, word 1 attr2, the width and the height, word 2
+// the origin, the frame count and the tiles per frame (little-endian, on the
+// GBA and in WebAssembly).
+typedef u32 __attribute__((may_alias)) DrawWord;
+_Static_assert(sizeof(SpriteDraw) == 16 && offsetof(SpriteDraw, attr1) == 2 &&
+                   offsetof(SpriteDraw, attr2) == 4 && offsetof(SpriteDraw, width) == 6 &&
+                   offsetof(SpriteDraw, height) == 7 && offsetof(SpriteDraw, origin_x) == 8 &&
+                   offsetof(SpriteDraw, origin_y) == 9 && offsetof(SpriteDraw, frame_count) == 10 &&
+                   offsetof(SpriteDraw, tiles_per_frame) == 11,
+               "draw() reads SpriteDraw's fields from its first three words");
 
 // streaming: a sprite of a streamed group has a draw record with no frames of
 // its own (frame_count 0, so the usual path rejects it, as a metasprite) but
@@ -687,16 +701,20 @@ static ROM_CALL void draw_rejected(u32 which, int x, int y, u32 flags) {
 // keeping the test out of the usual case).
 static inline SERVAL_ARM __attribute__((always_inline)) void
 draw(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, bool palettes) {
+    const DrawWord* words = (const DrawWord*)d;
+    const u32 box = words[2]; // origin_x, origin_y, frame_count, tiles_per_frame
     // Also rejects sprites that are not loaded, and metasprites.
-    if (__builtin_expect(frame >= d->frame_count, 0)) {
+    if (__builtin_expect(frame >= ((box >> 16) & 0xFF), 0)) {
         draw_rejected(id | frame << 16, x, y, flags);
         return;
     }
-    x -= d->origin_x;
-    y -= d->origin_y;
+    const u32 tile = words[1]; // attr2, width, height
+    const u32 width = (tile >> 16) & 0xFF, height = tile >> 24;
+    x -= (s32)(box << 24) >> 24;
+    y -= (s32)(box << 16) >> 24;
     // On screen if x is in (-width, 240) and y in (-height, 160).
-    if ((u32)(x + d->width - 1) >= (u32)(240 + d->width - 1) ||
-        (u32)(y + d->height - 1) >= (u32)(160 + d->height - 1))
+    if ((u32)(x + (int)width - 1) >= 240 + width - 1 ||
+        (u32)(y + (int)height - 1) >= 160 + height - 1)
         return; // off screen: don't spend a hardware sprite on it
     if (serval_oam_used >= 128) {
         OAM_FULL();
@@ -708,9 +726,10 @@ draw(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, bool palet
     // 12-13. The layer flag (bits 2-3) is the hardware priority XOR 2, so no
     // flag means priority 2: behind backgrounds 0-1, in front of 2-3.
     OBJ_ATTR* obj = &serval_shadow_oam[serval_oam_used++];
-    obj->attr0 = (u16)(d->attr0 | ((u32)y & ATTR0_Y_MASK));
-    obj->attr1 = (u16)(d->attr1 | ((u32)x & ATTR1_X_MASK) | ((flags & 3) << 12));
-    u32 attr2 = d->attr2 + frame * d->tiles_per_frame + ((((flags >> 2) & 3) ^ 2) << 10);
+    const u32 attrs = words[0]; // attr0, attr1
+    obj->attr0 = (u16)(attrs | ((u32)y & ATTR0_Y_MASK));
+    obj->attr1 = (u16)((attrs >> 16) | ((u32)x & ATTR1_X_MASK) | ((flags & 3) << 12));
+    u32 attr2 = (tile & 0xFFFF) + frame * (box >> 24) + ((((flags >> 2) & 3) ^ 2) << 10);
     if (palettes && (flags & (SPRITE_PALETTE_MASK | SPRITE_BLEND)))
         attr2 = special_attr2(id, d, obj, attr2, flags);
     obj->attr2 = (u16)attr2;
