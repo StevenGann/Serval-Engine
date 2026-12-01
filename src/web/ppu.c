@@ -34,6 +34,7 @@
 // backdrop and objects; object shape 3 draws nothing).
 
 #include "web.h"
+#include <string.h>
 
 // I/O register offsets, in halfwords (byte offset / 2). Names follow libtonc.
 #define REG_DISPCNT (0x00 / 2)
@@ -159,7 +160,20 @@ typedef struct {
     u8 obj_semi[WEB_SCREEN_W];   // semi-transparent
     u8 obj_window[WEB_SCREEN_W]; // inside the object window
     u8 window[WEB_SCREEN_W];     // WIN_ALL-style enable bits per pixel
+    // What draw_objs() met on the line: an object's pixels, a semi-transparent
+    // one, an object window. Lines without them, most lines, skip that work.
+    bool any_obj, any_semi, any_window;
 } Line;
+
+// A pixel of the picture: 5 bits a channel widened to 8, alpha 255, the four
+// bytes stored at once (R first: WebAssembly and the hosts are little-endian;
+// memcpy, so that the picture needs no alignment).
+static inline void put_rgba(u8* rgba, u32 x, u32 c) {
+    u32 r = c & 31u, g = (c >> 5) & 31u, b = (c >> 10) & 31u;
+    u32 pixel = ((r << 3) | (r >> 2)) | (((g << 3) | (g >> 2)) << 8) |
+                (((b << 3) | (b >> 2)) << 16) | 0xFF000000u;
+    memcpy(rgba + x * 4, &pixel, 4);
+}
 
 static u16 vram16(const u8* vram, u32 addr) {
     return (u16)(vram[addr] | (vram[addr + 1] << 8));
@@ -183,29 +197,55 @@ static void draw_regular_bg(const WebVideoMemory* mem, u32 bg, u32 y, u16* out) 
     u32 vofs = mem->io[REG_BG0VOFS + bg * 2] & 0x1FFu;
     u32 py = (y + vofs) & height_mask;
 
-    for (u32 x = 0; x < WEB_SCREEN_W; x++) {
+    // A map entry at a time, up to 8 pixels: the entry and its row of the
+    // tile are read once, and an empty row (most of a text layer) is filled
+    // without looking at its pixels.
+    u32 ty0 = py & 7u;
+    const u16* pal = mem->palette;
+    for (u32 x = 0; x < WEB_SCREEN_W;) {
         u32 px = (x + hofs) & width_mask;
         u32 block = (px >> 8) + (py >> 8) * blocks_per_row;
         u32 entry_addr =
             screen_base + block * 0x800u + (((py >> 3) & 31u) * 32u + ((px >> 3) & 31u)) * 2u;
-        u16 entry = vram16(mem->vram, entry_addr);
-        u32 tx = px & 7u, ty = py & 7u;
-        if (entry & SE_HFLIP)
-            tx = 7u - tx;
-        if (entry & SE_VFLIP)
-            ty = 7u - ty;
+        u32 entry = vram16(mem->vram, entry_addr);
+        u32 tx0 = px & 7u;
+        u32 n = 8u - tx0;
+        if (n > WEB_SCREEN_W - x)
+            n = WEB_SCREEN_W - x;
+        u32 ty = (entry & SE_VFLIP) ? 7u - ty0 : ty0;
         u32 tile = entry & SE_ID_MASK;
-        u32 index;
+        u32 flip = (entry & SE_HFLIP) ? 7u : 0u;
+        u16* o = &out[x];
+        x += n;
         if (cnt & BG_8BPP) {
-            u32 addr = char_base + tile * 64u + ty * 8u + tx;
-            index = addr < BG_VRAM_SIZE ? mem->vram[addr] : 0u;
+            u32 addr = char_base + tile * 64u + ty * 8u;
+            if (addr >= BG_VRAM_SIZE) {
+                for (u32 i = 0; i < n; i++)
+                    o[i] = 0;
+                continue;
+            }
+            const u8* row = &mem->vram[addr];
+            for (u32 i = 0; i < n; i++) {
+                u32 index = row[(tx0 + i) ^ flip];
+                o[i] = index ? (u16)((pal[index] & 0x7FFF) | OPAQUE) : 0;
+            }
         } else {
-            u32 addr = char_base + tile * 32u + ty * 4u + tx / 2u;
-            index = addr < BG_VRAM_SIZE ? (mem->vram[addr] >> ((tx & 1u) * 4u)) & 15u : 0u;
-            if (index)
-                index += (u32)(entry >> SE_PALBANK_SHIFT) * 16u;
+            u32 addr = char_base + tile * 32u + ty * 4u;
+            u32 row = 0;
+            if (addr < BG_VRAM_SIZE)
+                row = (u32)mem->vram[addr] | ((u32)mem->vram[addr + 1] << 8) |
+                      ((u32)mem->vram[addr + 2] << 16) | ((u32)mem->vram[addr + 3] << 24);
+            if (!row) {
+                for (u32 i = 0; i < n; i++)
+                    o[i] = 0;
+                continue;
+            }
+            const u16* bank = &pal[(entry >> SE_PALBANK_SHIFT) * 16u];
+            for (u32 i = 0; i < n; i++) {
+                u32 index = (row >> (((tx0 + i) ^ flip) * 4u)) & 15u;
+                o[i] = index ? (u16)((bank[index] & 0x7FFF) | OPAQUE) : 0;
+            }
         }
-        out[x] = index ? palette_color(mem, index) : 0;
     }
 }
 
@@ -269,6 +309,31 @@ static void draw_bitmap_bg(const WebVideoMemory* mem, u32 mode, u32 y, u16* out)
     s32 height = mode == 5 ? 128 : 160;
     AffineLine l = affine_line(mem->io, 2, y);
 
+    // The pixel surface, unrotated (surface.h; every example's case): one row
+    // of the page, tested once.
+    if (mode == 4 && l.dy == 0) {
+        s32 ty = l.y >> 8;
+        if (ty < 0 || ty >= height) {
+            for (u32 x = 0; x < WEB_SCREEN_W; x++)
+                out[x] = 0;
+            return;
+        }
+        const u8* row = &mem->vram[page + (u32)ty * 240u];
+        const u16* pal = mem->palette;
+        if (l.dx == 256 && (l.x >> 8) == 0) {
+            for (u32 x = 0; x < WEB_SCREEN_W; x++) {
+                u32 index = row[x];
+                out[x] = index ? (u16)((pal[index] & 0x7FFF) | OPAQUE) : 0;
+            }
+            return;
+        }
+        for (u32 x = 0; x < WEB_SCREEN_W; x++, l.x += l.dx) {
+            s32 tx = l.x >> 8;
+            u32 index = (u32)tx < 240u ? row[tx] : 0u;
+            out[x] = index ? (u16)((pal[index] & 0x7FFF) | OPAQUE) : 0;
+        }
+        return;
+    }
     for (u32 x = 0; x < WEB_SCREEN_W; x++, l.x += l.dx, l.y += l.dy) {
         s32 tx = l.x >> 8, ty = l.y >> 8;
         if (tx < 0 || ty < 0 || tx >= width || ty >= height) {
@@ -354,12 +419,45 @@ static void draw_regular_obj(const WebVideoMemory* mem, Line* line, const ObjLin
     s32 end = o->x + (s32)o->width;
     if (end > WEB_SCREEN_W)
         end = WEB_SCREEN_W;
+    // obj_texel()'s address, the parts that hold for the row.
+    u32 tile = o->attr2 & ATTR2_ID_MASK;
+    bool bpp8 = o->bpp8, map_1d = o->map_1d;
+    u32 char_base = (bpp8 && !map_1d ? tile & ~1u : tile) * 32u;
+    u32 mask_lo = map_1d ? 0x7FFEu : 0x3FEu;
+    u32 mask_hi = map_1d ? 0u : char_base & 0x7C00u;
+    u32 stride = map_1d ? (bpp8 ? o->width : o->width / 2u) : 0x80u;
+    u32 y_base = (ly & ~7u) * stride + (ly & 7u) * (bpp8 ? 8u : 4u) + mask_hi;
+    u32 flip = (o->attr1 & ATTR1_HFLIP) ? o->width - 1u : 0u; // width is a power of two
+    u32 prio = (o->attr2 >> ATTR2_PRIO_SHIFT) & 3u;
+    u32 mode = (o->attr0 >> ATTR0_MODE_SHIFT) & 3u;
+    const u16* pal =
+        &mem->palette[OBJ_PALETTE + (bpp8 ? 0u : (u32)(o->attr2 >> ATTR2_PALBANK_SHIFT) * 16u)];
+    const u8* vram = mem->vram + OBJ_VRAM;
     for (s32 sx = start; sx < end; sx++) {
-        u32 lx = (u32)(sx - o->x);
-        if (o->attr1 & ATTR1_HFLIP)
-            lx = o->width - 1u - lx;
-        u32 index = obj_texel(mem, o->attr2 & ATTR2_ID_MASK, o->bpp8, o->map_1d, o->width, lx, ly);
-        put_obj_pixel(mem, line, o, (u32)sx, index);
+        u32 lx = (u32)(sx - o->x) ^ flip;
+        u32 index;
+        if (bpp8) {
+            u32 x_base = (lx & ~7u) * 8u + (lx & 6u);
+            u32 addr = (y_base + ((x_base + char_base) & mask_lo)) & 0x7FFEu;
+            index = vram[addr + (lx & 1u)];
+        } else {
+            u32 x_base = (lx & ~7u) * 4u + ((lx >> 1) & 2u);
+            u32 addr = (y_base + ((x_base + char_base) & mask_lo)) & 0x7FFEu;
+            index = (vram[addr + ((lx >> 1) & 1u)] >> ((lx & 1u) * 4u)) & 15u;
+        }
+        if (mode == OBJ_MODE_WINDOW) {
+            if (index)
+                line->obj_window[sx] = 1;
+            continue;
+        }
+        if (prio >= line->obj_prio[sx])
+            continue;
+        if (index)
+            line->obj[sx] = (u16)((pal[index] & 0x7FFF) | OPAQUE);
+        else if (!line->obj[sx])
+            continue;
+        line->obj_prio[sx] = (u8)prio;
+        line->obj_semi[sx] = mode == OBJ_MODE_SEMI;
     }
 }
 
@@ -428,6 +526,13 @@ static void draw_objs(const WebVideoMemory* mem, Line* line, u32 y) {
         o.map_1d = (dispcnt & DCNT_OBJ_1D) != 0;
         // In bitmap modes the bitmap takes the first half of object VRAM.
         if (!bitmap_mode || (o.attr2 & ATTR2_ID_MASK) >= 512) {
+            u32 omode = (o.attr0 >> ATTR0_MODE_SHIFT) & 3u;
+            if (omode == OBJ_MODE_WINDOW)
+                line->any_window = true;
+            else
+                line->any_obj = true;
+            if (omode == OBJ_MODE_SEMI)
+                line->any_semi = true;
             if (affine)
                 draw_affine_obj(mem, line, &o);
             else
@@ -520,6 +625,42 @@ static void composite(const WebVideoMemory* mem, const Line* line, const bool bg
         bg_prio[bg] = io[REG_BG0CNT + bg] & BG_PRIO_MASK;
     u16 backdrop = palette_color(mem, 0);
 
+    // The enabled backgrounds, frontmost first: found once for the line, not
+    // by trying every priority and background at every pixel.
+    u32 order[4], oprio[4], n = 0;
+    for (u32 prio = 0; prio < 4; prio++)
+        for (u32 bg = 0; bg < 4; bg++)
+            if (bg_on[bg] && bg_prio[bg] == prio) {
+                order[n] = bg;
+                oprio[n++] = prio;
+            }
+    bool any_obj = line->any_obj;
+
+    if (mode == BLD_MODE_OFF && !line->any_semi) {
+        // No color effect can apply: only the frontmost pixel matters.
+        for (u32 x = 0; x < WEB_SCREEN_W; x++) {
+            u32 win = line->window[x];
+            u32 c = backdrop;
+            u32 op = 4;
+            if (any_obj && line->obj[x] && (win & (1u << LAYER_OBJ)))
+                op = line->obj_prio[x];
+            u32 k = 0;
+            for (; k < n && oprio[k] < op; k++) {
+                u32 bg = order[k];
+                u32 p = line->bg[bg][x];
+                if (p && (win & (1u << bg))) {
+                    c = p;
+                    goto simple_done;
+                }
+            }
+            if (op < 4)
+                c = line->obj[x];
+        simple_done:
+            put_rgba(rgba, x, c);
+        }
+        return;
+    }
+
     for (u32 x = 0; x < WEB_SCREEN_W; x++) {
         u32 win = line->window[x];
         // The two frontmost layers: priority 0 first; at equal priority the
@@ -527,17 +668,27 @@ static void composite(const WebVideoMemory* mem, const Line* line, const bool bg
         u32 layers[2] = {LAYER_BACKDROP, LAYER_BACKDROP};
         u16 colors[2] = {backdrop, backdrop};
         u32 found = 0;
-        for (u32 prio = 0; prio < 4 && found < 2; prio++) {
-            if (line->obj[x] && line->obj_prio[x] == prio && (win & (1u << LAYER_OBJ))) {
+        u32 op = 4;
+        if (any_obj && line->obj[x] && (win & (1u << LAYER_OBJ)))
+            op = line->obj_prio[x];
+        for (u32 k = 0; k < n && found < 2; k++) {
+            if (oprio[k] >= op) {
                 layers[found] = LAYER_OBJ;
                 colors[found++] = line->obj[x];
+                op = 4;
+                if (found == 2)
+                    break;
             }
-            for (u32 bg = 0; bg < 4 && found < 2; bg++) {
-                if (bg_on[bg] && bg_prio[bg] == prio && line->bg[bg][x] && (win & (1u << bg))) {
-                    layers[found] = bg;
-                    colors[found++] = line->bg[bg][x];
-                }
+            u32 bg = order[k];
+            u16 p = line->bg[bg][x];
+            if (p && (win & (1u << bg))) {
+                layers[found] = bg;
+                colors[found++] = p;
             }
+        }
+        if (op < 4 && found < 2) {
+            layers[found] = LAYER_OBJ;
+            colors[found++] = line->obj[x];
         }
 
         u16 c = colors[0];
@@ -560,12 +711,7 @@ static void composite(const WebVideoMemory* mem, const Line* line, const bool bg
         else if (mode == BLD_MODE_BLACK)
             c = darken(c, evy);
 
-        u32 r = c & 31u, g = (c >> 5) & 31u, b = (c >> 10) & 31u;
-        u8* p = &rgba[x * 4];
-        p[0] = (u8)((r << 3) | (r >> 2));
-        p[1] = (u8)((g << 3) | (g >> 2));
-        p[2] = (u8)((b << 3) | (b >> 2));
-        p[3] = 255;
+        put_rgba(rgba, x, c);
     }
 }
 
@@ -676,14 +822,19 @@ static void render_line(const WebVideoMemory* mem, u32 y, u8* rgba) {
         else
             draw_affine_bg(mem, bg, y, line.bg[bg]);
     }
-    for (u32 x = 0; x < WEB_SCREEN_W; x++) {
-        line.obj[x] = 0;
-        line.obj_prio[x] = 4;
-        line.obj_semi[x] = 0;
-        line.obj_window[x] = 0;
+    // The object buffers stay clear from one line to the next unless an
+    // object was drawn into them.
+    static bool obj_dirty = true;
+    if (obj_dirty) {
+        memset(line.obj, 0, sizeof(line.obj));
+        memset(line.obj_prio, 4, sizeof(line.obj_prio));
+        memset(line.obj_semi, 0, sizeof(line.obj_semi));
+        memset(line.obj_window, 0, sizeof(line.obj_window));
     }
+    line.any_obj = line.any_semi = line.any_window = false;
     if (dispcnt & DCNT_OBJ)
         draw_objs(mem, &line, y);
+    obj_dirty = line.any_obj || line.any_window;
     compute_windows(mem, &line, y);
     composite(mem, &line, bg_on, rgba);
 }
