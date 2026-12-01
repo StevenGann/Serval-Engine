@@ -344,9 +344,11 @@ void sprite_draw_rotated(u16 sprite_id, u8 frame, int x, int y, u16 angle, u16 f
 // no rotation and both scales FX_ONE it draws exactly like sprite_draw.
 //
 // A sprite 64 tall has a box of 128, and the hardware draws the rows of a box
-// that pass line 255 again at the top of the screen. Such a sprite, most of
-// it already below the screen (its center 33 lines or more), is not drawn
-// once its picture, rotated or enlarged, would reach those rows.
+// that pass line 255 again at the top of the screen: with the sprite's top
+// below line 160 (most of it under the screen already), a picture rotated or
+// enlarged into the box's last rows shows them there (warning in debug
+// builds). The engine draws what it is asked to; hide such a sprite
+// (SPRITE_HIDDEN) or keep it higher.
 void sprite_draw_ex(u16 sprite_id, u8 frame, int x, int y, u16 angle, FIXED scale_x, FIXED scale_y,
                     u16 flags);
 

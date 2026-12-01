@@ -94,6 +94,7 @@ static EWRAM_BSS u32 warned_ids[SPRITE_MAX / 32 + 1];
 static bool warned_oam_full;
 static bool warned_matrices;
 static bool warned_palette;
+static bool warned_wrap; // rows of a tall box drawn again at the top (warn_wrap)
 static bool warned_scale_flag;
 static bool warned_scale;
 
@@ -214,6 +215,7 @@ void sprite_groups_reset(void) {
     warned_oam_full = false;
     warned_matrices = false;
     warned_palette = false;
+    warned_wrap = false;
     warned_scale_flag = false;
     warned_scale = false;
 #endif
@@ -735,21 +737,40 @@ draw(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, bool palet
     obj->attr2 = (u16)attr2;
 }
 
-// For draw_affine(): whether the picture of a sprite in a double-size box 128
-// tall with its top at line y (129 to 159) reaches the box's rows that the
-// hardware draws again at the top of the screen, those from 256 - y on. The
-// picture is centered on row 64 and reaches half its scaled height from it,
-// or, rotated, at most half its scaled diagonal (taken as the longer side
-// plus half the shorter, never less). Rare, so out of line and in ROM.
-static __attribute__((noinline)) bool wraps_to_the_top(const SpriteDraw* d, int y, u32 angle,
-                                                       s32 scale_x, s32 scale_y) {
+// For draw_affine(), in debug builds: a sprite in a double-size box 128 tall
+// with its top at line y (129 to 159). The hardware counts lines in 8 bits and
+// draws the box's rows from 256 - y on again at the top of the screen, which
+// nothing can prevent; the sprite is drawn all the same, and a picture that
+// reaches those rows is worth a warning. The picture is centered on row 64
+// and reaches half its scaled height from it, or, rotated, at most half its
+// scaled diagonal (taken as the longer side plus half the shorter).
+#ifdef SERVAL_DEBUG
+static __attribute__((noinline, cold)) void warn_wrap(u32 id, const SpriteDraw* d, int y, u32 angle,
+                                                      s32 scale_x, s32 scale_y) {
+    if (warned_wrap)
+        return;
     u32 across = d->width * (u32)(scale_x < 0 ? -scale_x : scale_x);
     u32 down = d->height * (u32)(scale_y < 0 ? -scale_y : scale_y);
     u32 reach = down;
     if (angle)
         reach = across > down ? across + down / 2 : down + across / 2;
-    return 64 + (reach >> 9) > (u32)(256 - y);
+    if (64 + (reach >> 9) <= (u32)(256 - y))
+        return;
+    warned_wrap = true;
+    SERVAL_WARN("sprite %u, rotated or enlarged, is drawn in a box 128 lines tall that starts at "
+                "line %d: the GBA draws the box's rows past line 255 again at the top of the "
+                "screen. Keep such a sprite's top above line 160 (its box's above 128), or hide it "
+                "(SPRITE_HIDDEN) as it leaves the screen",
+                id, y);
 }
+#define BOX_WRAPS(id, d, y, h, angle, sx, sy)                                                      \
+    do {                                                                                           \
+        if ((h) == 128 && (y) > 128)                                                               \
+            warn_wrap(id, d, y, angle, sx, sy);                                                    \
+    } while (0)
+#else
+#define BOX_WRAPS(id, d, y, h, angle, sx, sy) ((void)0)
+#endif
 
 // Like draw, rotated by `angle` and scaled by scale_x, scale_y (8.8, 256 is
 // normal size, negative mirrors) around the sprite's center. Rotated or
@@ -782,15 +803,8 @@ draw_affine(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, u32
         mode = ATTR0_AFF_DBL;
     }
     if ((u32)(x + (int)w - 1) >= 240 + w - 1 || (u32)(y + (int)h - 1) >= 160 + h - 1)
-        return true; // off screen
-    // A box 128 tall that starts below line 128 (the double-size box of a
-    // sprite 64 tall, most of it under the screen): the hardware counts lines
-    // in 8 bits, so the box's rows from 256 - y on are drawn again from the
-    // top of the screen. Harmless while they are empty; a picture rotated or
-    // enlarged into them is not drawn at all, as if it had left the screen,
-    // which its center did 33 lines ago.
-    if (__builtin_expect(y + (int)h > 256, 0) && wraps_to_the_top(d, y, angle, scale_x, scale_y))
-        return true;
+        return true;                                 // off screen
+    BOX_WRAPS(id, d, y, h, angle, scale_x, scale_y); // debug builds: a warning; drawn all the same
     if (serval_oam_used >= 128) {
         OAM_FULL();
         return true;
