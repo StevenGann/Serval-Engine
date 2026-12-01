@@ -332,6 +332,29 @@ static void rotation_uses_a_double_size_affine_sprite(void) {
     CHECK(m->pa == 0 && m->pb == 256 && m->pc == -256 && m->pd == 0);
 }
 
+// A 64x64 sprite's double-size box is 128 tall, and the hardware counts lines
+// in 8 bits: with its top below line 128, the box's last rows are drawn again
+// at the top of the screen. A picture that reaches those rows is not drawn;
+// one that stays clear of them is.
+static void tall_boxes_never_wrap_to_the_top(void) {
+    static const u16 big_ids[] = {0};
+    static const SpriteGroup one_big = {
+        .sprite_ids = big_ids, .palettes = palettes, .sprite_count = 1, .palette_count = 1};
+    sprite_table_set(big_table, BIG_COUNT);
+    CHECK(sprite_group_load(&one_big)); // 64x64: drawn at y, its box's top is y - 32
+    frame_begin();
+    sprite_draw_rotated(0, 0, 100, 162, ANGLE_DEG(45), 0);  // box top 130: rows 126 on wrap
+    sprite_draw_ex(0, 0, 100, 162, 0, FX(2), FX(2), 0);     // fills the box: reaches them
+    sprite_draw_ex(0, 0, 100, 162, 0, FX(1), FX(3) / 2, 0); // rows 16 to 111: clear
+    sprite_draw_rotated(0, 0, 100, 185, ANGLE_DEG(45), 0);  // box top 153: rows 103 on wrap
+    sprite_draw_ex(0, 0, 100, 160, 0, FX(2), FX(2), 0);     // box top 128: nothing wraps
+    frame_end();
+    CHECK(sprite_stats().drawn == 3);
+    CHECK((oam_mem[0].attr0 & ATTR0_Y_MASK) == 130 && (oam_mem[1].attr0 & ATTR0_Y_MASK) == 130);
+    CHECK((oam_mem[2].attr0 & ATTR0_Y_MASK) == 128);
+    sprite_table_set(table, SPRITE_COUNT);
+}
+
 static void sprites_share_matrices_by_angle_and_flips(void) {
     sprite_table_set(table, SPRITE_COUNT);
     sprite_group_load(&first);
@@ -1112,6 +1135,7 @@ TEST_SUITE(
     {"misuse_is_reported_once_in_debug_builds", misuse_is_reported_once_in_debug_builds},
     {"defaults_and_computed_tile_counts", defaults_and_computed_tile_counts},
     {"rotation_uses_a_double_size_affine_sprite", rotation_uses_a_double_size_affine_sprite},
+    {"tall_boxes_never_wrap_to_the_top", tall_boxes_never_wrap_to_the_top},
     {"sprites_share_matrices_by_angle_and_flips", sprites_share_matrices_by_angle_and_flips},
     {"past_32_angles_sprites_are_drawn_unrotated", past_32_angles_sprites_are_drawn_unrotated},
     {"offscreen_rotated_sprites_take_no_matrix", offscreen_rotated_sprites_take_no_matrix},

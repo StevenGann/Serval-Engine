@@ -716,6 +716,22 @@ draw(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, bool palet
     obj->attr2 = (u16)attr2;
 }
 
+// For draw_affine(): whether the picture of a sprite in a double-size box 128
+// tall with its top at line y (129 to 159) reaches the box's rows that the
+// hardware draws again at the top of the screen, those from 256 - y on. The
+// picture is centered on row 64 and reaches half its scaled height from it,
+// or, rotated, at most half its scaled diagonal (taken as the longer side
+// plus half the shorter, never less). Rare, so out of line and in ROM.
+static __attribute__((noinline)) bool wraps_to_the_top(const SpriteDraw* d, int y, u32 angle,
+                                                       s32 scale_x, s32 scale_y) {
+    u32 across = d->width * (u32)(scale_x < 0 ? -scale_x : scale_x);
+    u32 down = d->height * (u32)(scale_y < 0 ? -scale_y : scale_y);
+    u32 reach = down;
+    if (angle)
+        reach = across > down ? across + down / 2 : down + across / 2;
+    return 64 + (reach >> 9) > (u32)(256 - y);
+}
+
 // Like draw, rotated by `angle` and scaled by scale_x, scale_y (8.8, 256 is
 // normal size, negative mirrors) around the sprite's center. Rotated or
 // enlarged sprites use the hardware's double-size mode (so corners aren't cut
@@ -748,6 +764,14 @@ draw_affine(u32 id, const SpriteDraw* d, u32 frame, int x, int y, u32 flags, u32
     }
     if ((u32)(x + (int)w - 1) >= 240 + w - 1 || (u32)(y + (int)h - 1) >= 160 + h - 1)
         return true; // off screen
+    // A box 128 tall that starts below line 128 (the double-size box of a
+    // sprite 64 tall, most of it under the screen): the hardware counts lines
+    // in 8 bits, so the box's rows from 256 - y on are drawn again from the
+    // top of the screen. Harmless while they are empty; a picture rotated or
+    // enlarged into them is not drawn at all, as if it had left the screen,
+    // which its center did 33 lines ago.
+    if (__builtin_expect(y + (int)h > 256, 0) && wraps_to_the_top(d, y, angle, scale_x, scale_y))
+        return true;
     if (serval_oam_used >= 128) {
         OAM_FULL();
         return true;

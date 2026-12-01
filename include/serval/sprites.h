@@ -342,6 +342,11 @@ void sprite_draw_rotated(u16 sprite_id, u8 frame, int x, int y, u16 angle, u16 f
 // only shrunk or mirrored (angle 0, scales within +-FX_ONE) are drawn in
 // their own box, which costs half the scanline time of a rotated one. With
 // no rotation and both scales FX_ONE it draws exactly like sprite_draw.
+//
+// A sprite 64 tall has a box of 128, and the hardware draws the rows of a box
+// that pass line 255 again at the top of the screen. Such a sprite, most of
+// it already below the screen (its center 33 lines or more), is not drawn
+// once its picture, rotated or enlarged, would reach those rows.
 void sprite_draw_ex(u16 sprite_id, u8 frame, int x, int y, u16 angle, FIXED scale_x, FIXED scale_y,
                     u16 flags);
 
