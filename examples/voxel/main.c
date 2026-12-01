@@ -83,7 +83,8 @@
 //
 // Uses only Serval Engine's API; no third-party headers. The game is split
 // into view.c (the renderer; column.s is its inner loop on the GBA), game.c
-// (the flight) and hud.c (the digits); the terrain is generated into the build directory (voxel_terrain.c).
+// (the flight) and hud.c (the digits); the terrain is generated into the
+// build directory (voxel_terrain.c).
 
 #include "voxel.h"
 
