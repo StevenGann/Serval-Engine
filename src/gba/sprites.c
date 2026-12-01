@@ -1101,8 +1101,8 @@ static union {
 // `count` buckets (that byte is below `count`).
 static inline SERVAL_ARM __attribute__((always_inline)) void
 counting_pass(const u8* from, u8* to, u32 n, u32 shift, u32 low, u32 count) {
-    for (u32 w = 0; w < (count + 1) / 2; w++)
-        buckets.words[w] = 0;
+    // Not a loop: GCC turns one into a call to memset(), in ROM.
+    memset32(buckets.words, 0, (count + 1) / 2);
     for (u32 k = 0; k < n; k++)
         buckets.start[((depth_key[from[k]] - low) >> shift) & 0xFF]++;
     u32 sum = 0;

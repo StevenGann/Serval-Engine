@@ -9,6 +9,14 @@
 #include <tonc_core.h>
 
 #include <stddef.h>
+#include <stdint.h>
+
+// From this size on, word-aligned copies and fills go to libtonc's
+// memcpy32() and memset32(): ARM code in IWRAM, eight words an instruction,
+// several times as fast as tonccpy()'s and toncset()'s Thumb loops in ROM.
+// Every ROM links both already (frame_end()'s OAM copy, the sprite table's
+// reset). Below it the call into IWRAM costs what it saves.
+#define WORDS_FROM 32
 
 void* memcpy(void* restrict dst, const void* restrict src, size_t n);
 void* memset(void* dst, int c, size_t n);
@@ -17,10 +25,24 @@ int memcmp(const void* a, const void* b, size_t n);
 size_t strlen(const char* s);
 
 void* memcpy(void* restrict dst, const void* restrict src, size_t n) {
+    if (n >= WORDS_FROM && (((uintptr_t)dst | (uintptr_t)src) & 3) == 0) {
+        size_t words = n / 4;
+        memcpy32(dst, src, words);
+        if (n & 3)
+            tonccpy((u8*)dst + words * 4, (const u8*)src + words * 4, n & 3);
+        return dst;
+    }
     return tonccpy(dst, src, n);
 }
 
 void* memset(void* dst, int c, size_t n) {
+    if (n >= WORDS_FROM && ((uintptr_t)dst & 3) == 0) {
+        size_t words = n / 4;
+        memset32(dst, (u8)c * 0x01010101u, words);
+        if (n & 3)
+            toncset((u8*)dst + words * 4, (u8)c, n & 3);
+        return dst;
+    }
     return toncset(dst, (u8)c, n);
 }
 

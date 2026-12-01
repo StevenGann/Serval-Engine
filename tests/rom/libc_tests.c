@@ -89,6 +89,33 @@ static void aligned_copies_handle_odd_tails(void) {
     CHECK(dst[21] == 21 && dst[22] == 22 && dst[23] == 0xEE);
 }
 
+static void long_aligned_copies_take_words_then_a_tail(void) {
+    // From 32 bytes, word-aligned calls go to memcpy32()/memset32() in IWRAM,
+    // with the bytes past the last whole word done separately.
+    unsigned int src_words[16], dst_words[16];
+    unsigned char* src = (unsigned char*)src_words;
+    unsigned char* dst = (unsigned char*)dst_words;
+    fill_sequence(src, sizeof src_words);
+    for (unsigned n = 32; n <= 47; n++) {
+        CHECK(p_memset(dst, 0xEE, sizeof dst_words) == dst);
+        CHECK(p_memcpy(dst, src, n) == dst);
+        for (unsigned i = 0; i < n; i++)
+            CHECK(dst[i] == i);
+        CHECK(dst[n] == 0xEE);
+
+        CHECK(p_memset(dst, 0x15A, n) == dst); // only the value's low byte
+        for (unsigned i = 0; i < n; i++)
+            CHECK(dst[i] == 0x5A);
+        CHECK(dst[n] == 0xEE);
+    }
+    // An unaligned end of either keeps the byte path.
+    p_memset(dst, 0xEE, sizeof dst_words);
+    p_memcpy(dst, src + 1, 40);
+    for (unsigned i = 0; i < 40; i++)
+        CHECK(dst[i] == i + 1);
+    CHECK(dst[40] == 0xEE);
+}
+
 static void memcmp_orders_bytes(void) {
     const unsigned char a[] = {1, 2, 3}, b[] = {1, 2, 4};
     CHECK(p_memcmp(a, a, 3) == 0);
@@ -107,5 +134,7 @@ TEST_SUITE(libc_tests, "libc", {"memcpy_copies_unaligned", memcpy_copies_unalign
            {"zero_length_calls_touch_nothing", zero_length_calls_touch_nothing},
            {"memmove_copies_forward_without_overlap", memmove_copies_forward_without_overlap},
            {"aligned_copies_handle_odd_tails", aligned_copies_handle_odd_tails},
+           {"long_aligned_copies_take_words_then_a_tail",
+            long_aligned_copies_take_words_then_a_tail},
            {"memcmp_orders_bytes", memcmp_orders_bytes},
            {"strlen_counts_chars", strlen_counts_chars});
