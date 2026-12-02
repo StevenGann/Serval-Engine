@@ -169,6 +169,50 @@ if(SERVAL_TARGET_GBA)
                         --vm ${vm} --scratch ${SERVAL_LINK_SCRATCH})
         endforeach()
     endif()
+    # debug link (F1): the mGBA fork's endpoint end to end (tools/svlink_test.py
+    # --rom): fireflies' debug ROM in serval-emu, headless (SDL's dummy drivers),
+    # dialing tools/svlink.py over TCP: the handshake, AGENT_INFO and LOADED,
+    # pause and frame steps (the sound muted, the core stopped), globals,
+    # entities, STATS' cycles, READ_MEM and WRITE_MEM, MACHINE_PAUSE, LOG from
+    # the engine and the emulator, a breakpoint, its stack and locals, a step,
+    # a game reset and the debugger leaving; and a hot reload of fireflies.lua
+    # rebuilt with the serval twice as fast (svlink_e2e's edit, built here with
+    # KEEP_LAYOUT against the ROM's own build), the serval walking by
+    # serval-emu's scripted buttons. Opt-in: skipped (77) unless SERVAL_EMU
+    # names a built serval-emu (the fork's SERVAL.md).
+    if(SERVAL_BUILD_EXAMPLES AND SERVAL_LINK AND CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
+        set(emu_examples "${PROJECT_BINARY_DIR}/examples")
+        file(READ "${PROJECT_SOURCE_DIR}/examples/fireflies/fireflies.lua" emu_reload)
+        foreach(edit "local SPEED <const> = 1.5|speed = 3.0" "vx = -SPEED|vx = -speed"
+                     "vx = SPEED|vx = speed" "vy = -SPEED|vy = -speed" "vy = SPEED|vy = speed")
+            string(REPLACE "|" ";" edit "${edit}")
+            list(GET edit 0 from)
+            list(GET edit 1 to)
+            string(FIND "${emu_reload}" "${from}" at)
+            if(at EQUAL -1)
+                message(FATAL_ERROR "svlink_emu_e2e's reload: fireflies.lua has no \"${from}\" any more")
+            endif()
+            string(REPLACE "${from}" "${to}" emu_reload "${emu_reload}")
+        endforeach()
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/emu-reload/fireflies.lua.new" "${emu_reload}")
+        configure_file("${CMAKE_CURRENT_BINARY_DIR}/emu-reload/fireflies.lua.new"
+                       "${CMAKE_CURRENT_BINARY_DIR}/emu-reload/fireflies.lua" COPYONLY)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                     "${PROJECT_SOURCE_DIR}/examples/fireflies/fireflies.lua")
+        add_library(svlink_emu_reload_fireflies OBJECT)
+        serval_add_script(svlink_emu_reload_fireflies "${CMAKE_CURRENT_BINARY_DIR}/emu-reload/fireflies.lua"
+                          KEEP_LAYOUT "${emu_examples}/fireflies.svdbg"
+                          HEADERS ../examples/fireflies/game.h serval/ecs.h serval/core.h
+                                  serval/sprites.h serval/path.h serval/screen.h)
+        add_dependencies(svlink_emu_reload_fireflies fireflies)
+        add_test(NAME svlink_emu_e2e
+            COMMAND "${SERVAL_PYTHON_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/svlink_test.py"
+                    --rom "${emu_examples}/fireflies.gba"
+                    --script-c "${emu_examples}/fireflies_script.c" --script-h "${emu_examples}/fireflies_script.h"
+                    --svmap "${emu_examples}/fireflies.svmap" --version "${SERVAL_VERSION_STRING}"
+                    --reload "${CMAKE_CURRENT_BINARY_DIR}/fireflies.svmap")
+        set_tests_properties(svlink_emu_e2e PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    endif()
 
     # maxmod: tracker music and sampled sound effects, in a test ROM of their
     # own (tests/rom/sampled_audio_main.c: Maxmod's IWRAM doesn't fit beside

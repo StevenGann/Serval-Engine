@@ -272,6 +272,95 @@ class ServerChecks(unittest.TestCase):
         self.assertTrue(self.closed_with(c, 1003))
 
 
+# debug link (F1): the TCP server serval-emu dials, with a socket standing in for it.
+class TcpServerChecks(unittest.TestCase):
+    def setUp(self):
+        self.server = svlink.TcpServer(token="good-token")
+
+    def tearDown(self):
+        self.server.close()
+
+    def connect(self):
+        sock = socket.create_connection(("127.0.0.1", self.server.port), timeout=5)
+        return sock, sock.makefile("rb")
+
+    @staticmethod
+    def hello(token):
+        return svlink.frame(svlink.HELLO, 0, 0, bytes([1, 0, svlink.KIND_FORK]) + svlink.pack_str("0.1.0")
+                            + svlink.pack_str(token) + struct.pack("<I", 7))
+
+    @staticmethod
+    def read_frame(rfile):
+        head = rfile.read(2)
+        if len(head) < 2:
+            return None
+        return svlink.parse(head + rfile.read(struct.unpack("<H", head)[0]))
+
+    def test_listens_on_loopback_only(self):
+        self.assertEqual(self.server.listener.getsockname()[0], "127.0.0.1")
+
+    def test_handshake_and_frames(self):
+        sock, rfile = self.connect()
+        sock.sendall(self.hello("good-token"))
+        session = self.server.accept(5)
+        self.assertEqual((session.hello["kind"], session.hello["capabilities"]), (svlink.KIND_FORK, 7))
+        type_, flags, seq, payload = self.read_frame(rfile)
+        self.assertEqual((type_, flags, seq), (svlink.HELLO, 0, 0))
+        self.assertEqual(svlink.parse_hello(payload)["kind"], svlink.KIND_DEBUGGER)
+        # TCP_NODELAY on the debugger's end too (docs/debug-link.md#transports).
+        self.assertTrue(session.sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
+        # A request and its reply by seq; frames back to back, split anywhere.
+        import threading
+        result = {}
+        t = threading.Thread(target=lambda: result.setdefault("r", session.read_mem(0x06000000, 4)))
+        t.start()
+        type_, flags, seq, payload = self.read_frame(rfile)
+        self.assertEqual((type_, flags, payload), (svlink.READ_MEM, 0, struct.pack("<IH", 0x06000000, 4)))
+        reply = svlink.frame(svlink.READ_MEM, svlink.REPLY, seq, b"\x01\x02\x03\x04")
+        log = svlink.frame(svlink.LOG, 0, 0, bytes([2, 2]) + struct.pack("<I", 9) + svlink.pack_str("hi"))
+        both = reply + log
+        sock.sendall(both[:3])
+        time.sleep(0.05)
+        sock.sendall(both[3:])
+        t.join(5)
+        self.assertEqual(result.get("r"), b"\x01\x02\x03\x04")
+        event = session.wait_event(svlink.LOG, 5)
+        self.assertEqual((event["level"], event["source"], event["frame"], event["text"]), (2, 2, 9, "hi"))
+        sock.shutdown(socket.SHUT_RDWR)  # serval-emu gone: the session closes
+        sock.close()
+        deadline = time.monotonic() + 5
+        while not session.closed:
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+
+    def refused(self, data, why):
+        sock, rfile = self.connect()
+        sock.sendall(data)
+        self.assertIsNone(self.read_frame(rfile))  # closed, nothing sent
+        sock.close()
+        self.assertTrue(self.server.sessions.empty())
+        self.assertIn(why, " ".join(self.server.refused))
+
+    def test_wrong_token(self):
+        self.refused(self.hello("bad-token"), "wrong token")
+
+    def test_frame_before_hello(self):
+        self.refused(svlink.frame(svlink.LOG, 0, 0, bytes(7)), "a frame before HELLO")
+
+    def test_broken_length(self):
+        self.refused(struct.pack("<H", 2) + bytes(6), "length field says 2")
+        self.refused(struct.pack("<H", 1023) + bytes(6), "length field says 1023")
+
+    def test_another_major(self):
+        self.refused(svlink.frame(svlink.HELLO, 0, 0, bytes([2, 0, 1]) + svlink.pack_str("")
+                                  + svlink.pack_str("good-token") + bytes(4)), "protocol (2, 0)")
+
+    def test_emulator_command(self):
+        self.assertEqual(svlink.emulator_command(self.server, "game.gba", "serval-emu", ["--scale", "3"]),
+                         ["serval-emu", "--link", f"127.0.0.1:{self.server.port}", "--link-token",
+                          "good-token", "--scale", "3", "game.gba"])
+
+
 # --- End to end, in a browser -----------------------------------------------------------
 
 HARDWARE_OAM, HARDWARE_PALETTE, HARDWARE_IO = 0x07000000, 0x05000000, 0x04000000
@@ -672,6 +761,293 @@ class EndToEnd(unittest.TestCase):
                 server.close()
 
 
+# --- The mGBA fork (step F1): serval-emu over TCP ------------------------------------
+
+SOUNDCNT_L, SOUNDCNT_H = 0x04000080, 0x04000082
+TONES_ON, DIRECT_SOUND_ON = 0xFF00, 0x3300  # what link_gba.c mutes while parked
+
+
+class EmulatorEndToEnd(EndToEnd):
+    """fireflies' debug ROM in serval-emu, the mGBA fork's frontend, headless
+    (SDL's dummy video and audio drivers), dialing svlink.py over TCP. It
+    shares EndToEnd's helpers, not its tests (a page's)."""
+
+    test_debug_page = test_breakpoints_and_steps = test_release_page = None
+
+    def setUp(self):
+        # The ROM in a directory of its own: serval-emu keeps its .sav beside it.
+        self.logs = tempfile.mkdtemp(prefix="svlink-emu-")
+        self.rom = os.path.join(self.logs, os.path.basename(ARGS.rom))
+        with open(ARGS.rom, "rb") as src, open(self.rom, "wb") as dst:
+            dst.write(src.read())
+
+    def emulator(self, keys="", **kw):
+        args = ["--keys", keys] if keys else []
+        return svlink.open_rom(self.rom, emulator=ARGS.emulator, headless=True, args=args,
+                               log=os.path.join(self.logs, f"{self.id().split('.')[-1]}.log"), **kw)
+
+    def cpu_seconds(self, link):
+        """serval-emu's CPU time so far, every thread (Linux's /proc), or None."""
+        try:
+            with open(f"/proc/{link.process.pid}/stat") as f:
+                fields = f.read().rsplit(")", 1)[1].split()
+        except OSError:
+            return None
+        return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+    def cpu_share(self, link, seconds=1.0):
+        before, start = self.cpu_seconds(link), time.monotonic()
+        time.sleep(seconds)
+        after = self.cpu_seconds(link)
+        return None if before is None else (after - before) / (time.monotonic() - start)
+
+    def sound(self, link):
+        r = struct.unpack("<HH", link.read_mem(SOUNDCNT_L, 4))
+        return r[0] & TONES_ON, r[1] & DIRECT_SOUND_ON
+
+    def mailbox(self, link):
+        """The agent's mailbox as the endpoint sees it (docs/debug-link.md#mailbox-v1),
+        found in EWRAM by its magic: (address, endpoint, in_len, out_len, state)."""
+        ewram = link.read_mem(0x02000000, 0x40000)
+        found = [m.start() for m in re.finditer(b"SVLK", ewram)]
+        self.assertEqual(len(found), 1, [hex(0x02000000 + at) for at in found])
+        at = found[0]
+        magic, version, size, endpoint, in_len, out_len, state = struct.unpack_from("<4sHH4sHHB", ewram, at)
+        self.assertEqual((version, size), (1, 3092))
+        self.assertLessEqual(at + size, 0x40000)
+        return 0x02000000 + at, endpoint, in_len, out_len, state
+
+    def test_session(self):
+        g = self.names
+        with self.emulator() as link:
+            # The handshake: the fork's HELLO (kind 1, raw memory, machine
+            # pause, logs), then AGENT_INFO, as from a page.
+            self.assertEqual((link.hello["kind"], link.hello["proto"], link.hello["capabilities"]),
+                             (svlink.KIND_FORK, (1, 0), 7))
+            self.assertTrue(link.hello["version"])
+            info = link.agent
+            self.assertEqual((info["proto"], info["engine"], info["capabilities"]), ((1, 0), ARGS.version, 0x7F))
+            self.assertEqual((info["contexts"], info["stack"], info["calls"], info["globals"],
+                              info["fields"], info["array_cells"], info["entities"],
+                              info["properties"], info["sites"], info["scratch"]),
+                             (32, 64, 16, 256, 16, 1024, 128, 21, 256, 32768))
+            self.assertEqual((info["title"], info["game_code"]), ("FIREFLIES", "SVFF"))
+            # The blob: LOADED after the splash, its hash the build's and the .svmap's.
+            expected = (len(self.blob), svlink.fnv1a(self.blob))
+            with open(ARGS.svmap, encoding="utf-8") as f:
+                svmap = json.load(f)
+            self.assertEqual((svmap["blob"]["size"], svmap["blob"]["fnv1a32"]), expected)
+            if info["blob_size"] == 0:
+                loaded = link.wait_event(svlink.LOADED, 60)
+                self.assertEqual((loaded["size"], loaded["hash"]), expected)
+                info = link.agent_info()
+            self.assertEqual((info["blob_size"], info["blob_hash"]), expected)
+
+            # Running, the picture changes and the music plays; parked, the
+            # picture doesn't change, the sound is muted (link_gba.c), and
+            # the core is stopped: serval-emu costs next to no host CPU.
+            self.run_until(link, lambda l: l.globals(g["G_PLAYING"], 1) == [1])
+            link.resume(0)
+            first = self.picture(link)
+            deadline = time.monotonic() + 30
+            while self.picture(link) == first:
+                self.assertLess(time.monotonic(), deadline, "the picture never changed")
+                time.sleep(0.05)
+            tones, _ = self.sound(link)
+            self.assertNotEqual(tones, 0)  # the round's music
+            running = self.cpu_share(link)
+            stop = link.pause()
+            self.assertEqual((stop["reason"], stop["context"], stop["pc"], stop["fault"]), (0, 0xFF, 0, 0))
+            # The mailbox: in EWRAM, 4-byte aligned, the endpoint's SVLE in
+            # it; parked at a frame boundary (state 1, written before the
+            # ring), its outbox emptied by the endpoint during the ring, its
+            # inbox read.
+            address, endpoint, in_len, out_len, state = self.mailbox(link)
+            self.assertEqual((address % 4, endpoint, in_len, out_len, state), (0, b"SVLE", 0, 0, 1))
+            self.assertEqual(self.sound(link), (0, 0))
+            parked_picture = self.picture(link)
+            parked = self.cpu_share(link, 2.0)
+            self.assertEqual(self.picture(link), parked_picture)
+            if parked is not None:
+                print(f"\nserval-emu: {running * 100:.1f}% of a host core running, "
+                      f"{parked * 100:.1f}% parked", file=sys.stderr)
+                self.assertLess(parked, 0.05)
+            step = link.step_frame()
+            self.assertEqual((step["reason"], step["frame"]), (1, stop["frame"] + 1))
+            self.assertEqual(link.step_frame()["frame"], stop["frame"] + 2)
+            stops = link.count(svlink.STOPPED)
+            time.sleep(0.3)
+            self.assertEqual(link.count(svlink.STOPPED), stops)  # parked: no frame runs
+            link.resume(0)
+            deadline = time.monotonic() + 10
+            while self.sound(link)[0] != tones:  # unmuted (read at a frame's end)
+                self.assertLess(time.monotonic(), deadline, "the sound never came back")
+                time.sleep(0.05)
+            link.pause()
+
+            # Globals: read and written. A dead entity in `player` makes the
+            # Spawner warn: the engine's warning arrives as LOG (source 1).
+            values = link.globals(0, g["G_COUNT"])
+            self.assertEqual(values[g["G_PLAYING"]], 1)
+            player = values[g["G_PLAYER"]]
+            link.set_global(g["G_PLAYER"], 0xFEFF)
+            self.assertEqual(link.globals(g["G_PLAYER"], 1), [0xFEFF])
+            logs = link.count(svlink.LOG)
+            link.resume(0)
+            log = link.wait_event(svlink.LOG, 60, after=logs, test=lambda e: "is not alive" in e["text"])
+            self.assertEqual((log["level"], log["source"]), (1, 1))
+            self.assertTrue(log["text"].startswith("serval: vm: GETP/SETP"), log["text"])
+            link.pause()
+            link.set_global(g["G_PLAYER"], player)
+
+            # Entities: the serval's properties, read and set.
+            serval = [e for e in link.entities() if e["object"] == g["OBJ_PLAYER"]]
+            self.assertEqual([e["entity"] for e in serval], [player])
+            e = link.entity(player)
+            self.assertEqual((e["object"], len(e["properties"])), (g["OBJ_PLAYER"], 21))
+            link.set_property(player, 0, 40 * 256)
+            link.set_property(player, 1, 100 * 256)
+            link.step_frame()
+            self.assertEqual(link.entity(player)["properties"][:2], [40 * 256, 100 * 256])
+            with self.assertRaises(svlink.LinkError) as refused:
+                link.set_property(player, 19, 1)  # body_contact
+            self.assertEqual(refused.exception.code, 9)
+
+            # STATS: real cycle counts (the GBA's timers in an emulator, not
+            # a browser's clock): a frame's cycles, the VM's share of them.
+            stats = link.count(svlink.STATS)
+            link.stats_subscribe(5)
+            link.resume(0)
+            s1 = link.wait_event(svlink.STATS, 30, after=stats)
+            s2 = link.wait_event(svlink.STATS, 30, after=stats + 1)
+            link.stats_subscribe(0)
+            self.assertEqual(s2["frame"], s1["frame"] + 5)
+            self.assertTrue(1000 < s1["cycles"] < 280896, s1)
+            self.assertTrue(0 < s1["vm_cycles"] < s1["cycles"], s1)
+            self.assertGreater(s1["ops"], 0)
+            self.assertGreaterEqual(s1["drawn"], 1)
+
+            # The endpoint's own: READ_MEM of VRAM (the serval's and the
+            # fireflies' tiles), of any address (EWRAM too, unlike a page's);
+            # WRITE_MEM; MACHINE_PAUSE; the emulator's own messages as LOG.
+            link.pause()
+            tiles = link.read_mem(0x06010000, 4096)
+            self.assertEqual(len(tiles), 4096)
+            self.assertTrue(any(tiles), "no sprite tiles in VRAM")
+            self.assertEqual(len(link.read_mem(0x02000000, 16)), 16)
+            with self.assertRaises(svlink.LinkError) as refused:
+                link.request(svlink.READ_MEM, struct.pack("<IH", HARDWARE_OAM, 0))
+            self.assertEqual(refused.exception.code, 2)
+            color = link.read_mem(HARDWARE_PALETTE + 2, 2)
+            link.write_mem(HARDWARE_PALETTE + 2, b"\x1f\x00")
+            self.assertEqual(link.read_mem(HARDWARE_PALETTE + 2, 2), b"\x1f\x00")
+            link.write_mem(HARDWARE_PALETTE + 2, color)
+            logs = link.count(svlink.LOG)
+            link.write_mem(0x00000000, b"\x00")  # the BIOS: mGBA warns of the patch
+            log = link.wait_event(svlink.LOG, 10, after=logs)
+            self.assertEqual(log["source"], 2, log)
+            self.assertIn("0x00000000", log["text"])
+            link.resume(0)
+            link.stats_subscribe(1)
+            link.machine_pause()
+            time.sleep(0.3)
+            frozen = link.count(svlink.STATS)
+            time.sleep(0.5)
+            self.assertEqual(link.count(svlink.STATS), frozen)
+            self.assertEqual(len(link.read_mem(0x02000000, 4)), 4)  # answered, paused
+            link.machine_resume()
+            link.wait_event(svlink.STATS, 10, after=frozen)
+            link.stats_subscribe(0)
+            link.pause()
+
+            # Source level: a breakpoint on a Lua line, its stack and locals,
+            # a step over.
+            maps = svlink.maps_for(link, os.path.dirname(os.path.abspath(ARGS.svmap)))
+            pcs = maps.line_sites("fireflies.lua:230")  # path_start(self, ...)
+            link.break_set(svlink.SITE_BREAKPOINT, pcs)
+            stop = link.go(60)
+            self.assertEqual((stop["reason"], stop["pc"]), (3, pcs[0]))
+            self.assertEqual(self.mailbox(link)[4], 2)  # parked inside a frame
+            self.assertEqual(self.sound(link), (0, 0))
+            frame = link.frames(stop["context"])["activations"][0]["frames"][0]
+            self.assertEqual(maps.function(frame["pc"])["name"], "Firefly:create")
+            found = maps.locals_at(frame["pc"])
+            self.assertIn("flight", found)
+            link.break_clear(svlink.SITE_BREAKPOINT)
+            stop = svlink.plan_step(link, maps, "over")
+            self.assertEqual(stop["reason"], 4)
+            self.assertEqual(maps.place(stop["pc"]), "fireflies.lua:232")  # wait_move()
+            link.resume(0)
+
+    def test_hot_reload(self):
+        if not ARGS.reload:
+            self.skipTest("no --reload build")
+        g = self.names
+        with self.emulator(keys=self.walking_keys()) as link:
+            maps_dir = os.path.dirname(os.path.abspath(ARGS.svmap))
+            old = svlink.running_build(link, maps_dir)
+            new = svlink.Build.load(ARGS.reload, stem=old.stem)
+            flies = lambda l: [e for e in l.entities() if e["object"] == g["OBJ_FIREFLY"]]  # noqa: E731
+            self.run_until(link, lambda l: l.globals(g["G_PLAYING"], 1) == [1] and len(flies(l)) >= 2)
+            link.set_global(g["G_SCORE"], 7)
+            player = link.globals(g["G_PLAYER"], 1)[0]
+            before_speed = self.serval_steps(link, player, 8)
+            self.assertTrue(set(before_speed) <= {0, 384} and before_speed.count(384) >= 6, before_speed)
+            positions = {e["entity"]: link.entity(e["entity"])["properties"][:2] for e in flies(link)}
+            contexts = {c["context"]: c for c in link.contexts()}
+            done = svlink.reload(link, old, new)
+            self.assertEqual(done["result"], 0)
+            self.assertEqual(set(done["contexts"]), set(contexts))
+            self.assertEqual(set(done["contexts"].values()), {0}, done["contexts"])
+            for e, xy in positions.items():
+                self.assertEqual(link.entity(e)["properties"][:2], xy)
+            names = {e["name"]: e["number"] for e in new.maps.svdbg["globals"]}
+            after = link.globals(0, len(names))
+            self.assertEqual((after[names["speed"]], after[names["score"]]), (768, 7))
+            self.assertEqual(link.agent_info()["blob_hash"], svlink.fnv1a(new.blob))
+            # The serval walks 3 pixels a frame now.
+            after_speed = self.serval_steps(link, player, 8)
+            self.assertTrue(768 in after_speed and 384 not in after_speed, after_speed)
+            link.resume(0)
+
+    def test_reset_and_leaving(self):
+        if not hasattr(__import__("signal"), "SIGUSR1"):
+            self.skipTest("no SIGUSR1 here")
+        import signal
+        with self.emulator() as link:
+            link.wait_event(svlink.LOADED, 60)
+            time.sleep(2)
+            stop = link.pause()
+            # A game reset (serval-emu's SIGUSR1: mGBA's reset key), parked:
+            # GAME_RESET, then AGENT_FOUND when the agent rings again;
+            # attached again with AGENT_INFO, the game loads its blob again.
+            resets, found = link.count(svlink.GAME_RESET), link.count(svlink.AGENT_FOUND)
+            loads = link.count(svlink.LOADED)
+            link.process.send_signal(signal.SIGUSR1)
+            link.wait_event(svlink.GAME_RESET, 10, after=resets)
+            link.wait_event(svlink.AGENT_FOUND, 10, after=found)
+            with self.assertRaises(svlink.LinkError) as refused:
+                link.request(svlink.PAUSE)  # not attached
+            self.assertEqual(refused.exception.code, 2)
+            info = link.agent_info()
+            self.assertEqual(info["capabilities"], 0x7F)
+            loaded = link.wait_event(svlink.LOADED, 60, after=loads)
+            self.assertEqual(loaded["size"], len(self.blob))
+            again = link.pause()
+            self.assertLess(again["frame"], stop["frame"])  # counting from the boot again
+            # The debugger leaving while the game is parked: the game runs on
+            # (serval-emu goes on, its core running), the link dormant.
+            link.sock.shutdown(socket.SHUT_RDWR)
+            link.sock.close()
+            running = self.cpu_share(link, 1.5)
+            self.assertIsNone(link.process.poll())
+            if running is not None:
+                self.assertGreater(running, 0.01)  # frames run again (parked: about 0.3%)
+        with open(os.path.join(self.logs, "test_reset_and_leaving.log"), encoding="utf-8",
+                  errors="replace") as f:
+            self.assertIn("the debugger is gone", f.read())
+
+
 def main():
     global ARGS
     parser = argparse.ArgumentParser()
@@ -684,8 +1060,18 @@ def main():
     parser.add_argument("--reload", help="a rebuilt fireflies script's .svmap (its _script.c beside it)")
     parser.add_argument("--shots", help="where test_hot_reload saves the frames before and after "
                         "(default: a temporary directory)")
+    # debug link (F1): the mGBA fork's serval-emu, instead of a page
+    parser.add_argument("--rom", help="fireflies' debug ROM, for serval-emu (step F1)")
+    parser.add_argument("--emulator", default=os.environ.get("SERVAL_EMU"),
+                        help="serval-emu (default: $SERVAL_EMU)")
     ARGS, rest = parser.parse_known_args()
-    if ARGS.page:
+    if ARGS.rom:
+        if not ARGS.emulator:
+            print("svlink_test: skipped: SERVAL_EMU doesn't name a serval-emu (the mGBA fork's, "
+                  "its SERVAL.md)")
+            sys.exit(77)
+        suite = unittest.defaultTestLoader.loadTestsFromTestCase(EmulatorEndToEnd)
+    elif ARGS.page:
         try:
             svlink.find_browser()
         except SystemExit:
@@ -694,7 +1080,7 @@ def main():
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(EndToEnd)
     else:
         suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c)
-                                   for c in (Codec, WebSocket, ServerChecks))
+                                   for c in (Codec, WebSocket, ServerChecks, TcpServerChecks))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     sys.exit(0 if result.wasSuccessful() else 1)
 

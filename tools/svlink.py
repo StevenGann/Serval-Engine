@@ -820,6 +820,182 @@ class Server:
         self.httpd.server_close()
 
 
+# --- The mGBA fork: serval-emu over TCP (step F1) -----------------------------------
+#
+# docs/debug-link.md#transports: the fork's process, serval-emu, dials the
+# debugger, which listens on 127.0.0.1 only; frames follow each other in the
+# stream, both ends with TCP_NODELAY; the endpoint's HELLO first, with the
+# session's token (serval-emu --link 127.0.0.1:PORT --link-token TOKEN).
+
+
+class TcpSession(Session):
+    """The connection to one serval-emu: as a page's Session, with the frames
+    back to back on a TCP stream."""
+
+    sock = None
+    process = None  # the serval-emu svlink.py started, if it did
+    emulator_log = None  # where its output went, if svlink.py kept it
+
+    def send_frame(self, data):
+        with self._send_lock:
+            if self.closed:
+                raise Closed("serval-emu closed the connection")
+            self.sock.sendall(data)
+
+    def screenshot(self, path):
+        raise ValueError("shot: serval-emu's screen isn't read over the link (its --shot "
+                         "FRAME:FILE.png saves frames)")
+
+
+class TcpServer:
+    """Listens on 127.0.0.1 for the mGBA fork, as a debugger does: TCP_NODELAY,
+    the endpoint's HELLO first with the token (a frame before it, another
+    major or another token closes the connection), then the debugger's HELLO.
+    Records why connections were refused."""
+
+    def __init__(self, token=None, port=0):
+        self.token = token or secrets.token_urlsafe(24)  # 32 characters, 192 bits
+        self.sessions = queue.Queue()
+        self.refused = []
+        self.listener = socket.create_server(("127.0.0.1", port))
+        self.port = self.listener.getsockname()[1]
+        self.thread = threading.Thread(target=self._accept, daemon=True)
+        self.thread.start()
+
+    def _accept(self):
+        while True:
+            try:
+                conn, _ = self.listener.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+
+    @staticmethod
+    def _read(rfile, n):
+        data = rfile.read(n)
+        if data is None or len(data) < n:
+            raise EOFError
+        return data
+
+    def _serve(self, conn):
+        conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        rfile = conn.makefile("rb")
+        lock = threading.Lock()
+        session = None
+        try:
+            while True:
+                head = self._read(rfile, 2)
+                length = struct.unpack("<H", head)[0]
+                if length < 4 or length > FRAME_MAX - 2:
+                    self.refused.append(f"a frame whose length field says {length}")
+                    return
+                type_, flags, seq, payload = parse(head + self._read(rfile, length))
+                if session is None:
+                    if type_ != HELLO:
+                        self.refused.append("a frame before HELLO")
+                        return
+                    hello = parse_hello(payload)
+                    if hello["proto"][0] != PROTO_MAJOR:
+                        self.refused.append(f"protocol {hello['proto']}")
+                        return
+                    if not secrets.compare_digest(hello["token"].encode(), self.token.encode()):
+                        self.refused.append("wrong token")
+                        return
+                    session = TcpSession(self, hello)
+                    session.sock = conn
+                    session._send_lock = lock
+                    minor = min(PROTO_MINOR, hello["proto"][1])
+                    reply = bytes([PROTO_MAJOR, minor, KIND_DEBUGGER]) + pack_str("svlink") + pack_str("") \
+                        + struct.pack("<I", 0)
+                    session.send_frame(frame(HELLO, 0, 0, reply))
+                    self.sessions.put(session)
+                    continue
+                session._deliver(type_, flags, seq, payload)
+        except (OSError, ValueError, EOFError):
+            pass
+        finally:
+            if session:
+                session._close()
+            with contextlib.suppress(OSError):
+                conn.close()
+
+    def accept(self, timeout=30):
+        """The next serval-emu that connected and said HELLO with the token."""
+        try:
+            return self.sessions.get(timeout=timeout)
+        except queue.Empty:
+            raise TimeoutError(f"no serval-emu connected in {timeout} s") from None
+
+    def close(self):
+        with contextlib.suppress(OSError):
+            self.listener.close()
+
+
+def find_emulator():
+    """serval-emu: $SERVAL_EMU, else on the PATH."""
+    import shutil
+    found = os.environ.get("SERVAL_EMU") or shutil.which("serval-emu")
+    if not found:
+        raise FileNotFoundError("no serval-emu: build the mGBA fork's (its SERVAL.md) and name it "
+                                "with $SERVAL_EMU or --emulator")
+    return found
+
+
+def emulator_command(server, rom, emulator=None, args=()):
+    """How serval-emu is started to dial the server (a debugger's command line)."""
+    return [emulator or find_emulator(), "--link", f"127.0.0.1:{server.port}",
+            "--link-token", server.token, *args, rom]
+
+
+@contextlib.contextmanager
+def open_rom(rom, emulator=None, port=0, token=None, timeout=60, attach=True, launch=True,
+             headless=False, args=(), log=None):
+    """Listens for serval-emu, starts it on the ROM (a debug build's, with the
+    agent) with --link and the token, and yields the TcpSession once the
+    agent has rung (AGENT_FOUND) and, with attach, answered AGENT_INFO.
+    launch=False prints the command for a person to run instead. headless:
+    SDL's dummy video and audio drivers (no window, no sound). log: a file
+    for serval-emu's output (default: svlink.py's own)."""
+    server = TcpServer(token=token, port=port)
+    command = emulator_command(server, rom, emulator, args)
+    process = None
+    session = None
+    output = None
+    try:
+        if launch:
+            env = dict(os.environ)
+            if headless:
+                env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+            if log:
+                output = open(log, "wb")
+            process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
+                                       stdout=output, stderr=subprocess.STDOUT if output else None)
+        else:
+            import shlex
+            print("start: " + shlex.join(command), file=sys.stderr, flush=True)
+        session = server.accept(timeout)
+        session.process = process
+        session.emulator_log = log
+        session.wait_event(AGENT_FOUND, timeout)
+        if attach:
+            session.agent_info()
+        yield session
+    finally:
+        if session and not session.closed:
+            with contextlib.suppress(OSError):
+                session.sock.shutdown(socket.SHUT_RDWR)
+        if process:
+            process.terminate()
+            try:
+                process.wait(10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        if output:
+            output.close()
+        server.close()
+
+
 # --- The browser -------------------------------------------------------------------
 
 
@@ -1664,7 +1840,8 @@ def main():
         description="The debug link's reference client: serves a debug web page and drives its agent.",
         epilog=__doc__.split("Commands,")[1].split("As a library")[0] if "Commands," in __doc__ else None,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("page", help="the page, built with the agent (a debug build: the web preset)")
+    parser.add_argument("page", help="the page, built with the agent (a debug build: the web preset); "
+                        "with --tcp, the ROM (a GBA debug build)")
     parser.add_argument("commands", nargs="*", help="commands, run in order (quote ones with arguments)")
     parser.add_argument("--no-browser", action="store_true", help="print the URL instead of opening it")
     parser.add_argument("--port", type=int, default=0)
@@ -1674,6 +1851,16 @@ def main():
                         "page's directory)")
     parser.add_argument("--keys", default="", help="the test mode's scripted buttons, "
                         "FRAME:KEYS:LENGTH,... (tools/web-shots.py's letters)")
+    # debug link (F1): the mGBA fork, serval-emu, over TCP
+    parser.add_argument("--tcp", action="store_true", help="debug a ROM in the mGBA fork's serval-emu, "
+                        "which dials svlink.py over TCP")
+    parser.add_argument("--emulator", help="serval-emu (default: $SERVAL_EMU, else on the PATH)")
+    parser.add_argument("--no-launch", action="store_true", help="with --tcp: print serval-emu's command "
+                        "line instead of starting it, and wait for it")
+    parser.add_argument("--headless", action="store_true", help="with --tcp: SDL's dummy video and audio "
+                        "drivers (no window, no sound)")
+    parser.add_argument("--emu-arg", action="append", default=[], help="with --tcp: an argument for "
+                        "serval-emu (--emu-arg=--scale --emu-arg=3); repeat it")
     args = parser.parse_args()
     if not os.path.exists(args.page):
         sys.exit(f"svlink: {args.page}: no such file")
@@ -1690,10 +1877,16 @@ def main():
         else:
             commands[-1] += parts
     props = property_names()
+    if args.tcp:  # debug link (F1)
+        opened = open_rom(args.page, emulator=args.emulator, port=args.port, token=args.token,
+                          timeout=600 if args.no_launch else 60, launch=not args.no_launch,
+                          headless=args.headless, args=args.emu_arg)
+    else:
+        opened = open_page(args.page, frames=0 if args.no_browser else args.frames,
+                           browser=not args.no_browser, port=args.port, token=args.token,
+                           timeout=600 if args.no_browser else 60, keys=args.keys)
     try:
-        with open_page(args.page, frames=0 if args.no_browser else args.frames,
-                       browser=not args.no_browser, port=args.port, token=args.token,
-                       timeout=600 if args.no_browser else 60, keys=args.keys) as link:
+        with opened as link:
             interactive = not commands
             if interactive:
                 print("svlink: connected; commands as in --help, one a line (EOF ends)", file=sys.stderr)
@@ -1709,7 +1902,7 @@ def main():
                     print(f"svlink: {' '.join(words)}: {e}", file=sys.stderr)
                     if not interactive:
                         sys.exit(1)
-    except (TimeoutError, Closed) as e:
+    except (TimeoutError, Closed, FileNotFoundError) as e:
         sys.exit(f"svlink: {e}")
 
 
