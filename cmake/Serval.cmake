@@ -91,8 +91,8 @@ endfunction()
 #                [SAVE SRAM|FLASH64K|FLASH128K|EEPROM8K|EEPROM512])
 #
 # Builds <target>.elf from the given sources linked against the engine, then
-# converts it to <target>.gba and fixes the ROM header. The header never
-# contains Nintendo's logo (see docs/licensing.md).
+# converts it to <target>.gba and fixes the ROM header. The header carries the
+# Nintendo logo the GBA BIOS checks (see docs/licensing.md).
 #
 # TITLE is the header's title: 1 to 12 printable ASCII characters (space to
 # tilde). Left out, it is the target name in upper case, cut to 12

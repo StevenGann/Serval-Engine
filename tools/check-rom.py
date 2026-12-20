@@ -2,7 +2,7 @@
 """Check a ROM built by serval_add_rom() for problems the build cannot catch.
 
 - The ROM is padded beyond the multiboot size and has a valid header
-  (fixed value, checksum, title and game code): gbafix.py ran.
+  (logo, fixed value, checksum, title and game code): gbafix.py ran.
 - Bytes 0xC0-0xDF are zero: the cartridge GPIO port (real-time clock) is at
   0xC4-0xC9, and emulators write its state into the ROM there.
 - newlib's libc.a is not in the link map: games stay free of its license.
@@ -27,9 +27,13 @@ check, if any fails.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gbafix import NINTENDO_LOGO, LOGO_OFFSET, LOGO_LEN  # noqa: E402
 
 MULTIBOOT_MAX_SIZE = 256 * 1024
 TITLE_OFFSET, TITLE_LEN = 0xA0, 12
@@ -54,6 +58,9 @@ def check_rom(path, title, game_code):
     if rom[FIXED_VALUE_OFFSET] != 0x96:
         errors.append(f"{path}: header fixed value is 0x{rom[FIXED_VALUE_OFFSET]:02X}, "
                       "not 0x96 (did gbafix.py run?)")
+    if rom[LOGO_OFFSET:LOGO_OFFSET + LOGO_LEN] != NINTENDO_LOGO:
+        errors.append(f"{path}: header logo at 0x04-0x9F is not the BIOS's 156 bytes "
+                      "(did gbafix.py run? hardware will not boot it)")
     checksum = (-(sum(rom[TITLE_OFFSET:CHECKSUM_OFFSET]) + 0x19)) & 0xFF
     if rom[CHECKSUM_OFFSET] != checksum:
         errors.append(f"{path}: header checksum is 0x{rom[CHECKSUM_OFFSET]:02X}, "

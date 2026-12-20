@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Tests for tools/gbafix.py, run by CTest in the host build (gbafix_tool).
 
-The header it writes (title, game code, maker code, fixed value, checksum,
-padding) and every value it refuses: the title is 1 to 12 printable ASCII
-characters, the game code exactly 4 and the maker code exactly 2, and a
+The header it writes (logo, title, game code, maker code, fixed value,
+checksum, padding) and every value it refuses: the title is 1 to 12 printable
+ASCII characters, the game code exactly 4 and the maker code exactly 2, and a
 refused value leaves the ROM as it was. Run directly:
 python3 tools/gbafix_test.py
 """
@@ -57,10 +57,19 @@ class Fix(unittest.TestCase):
         self.assertEqual(rom[0xBD], (-(sum(rom[0xA0:0xBD]) + 0x19)) & 0xFF)
         self.assertEqual(len(rom), 512 * 1024)
         self.assertEqual(rom[len(ROM):], b"\xff" * (512 * 1024 - len(ROM)))
-        # Nothing else changed.
-        self.assertEqual(rom[:0xA0], ROM[:0xA0])
+        # The logo is written, and nothing else changed.
+        self.assertEqual(rom[:gbafix.LOGO_OFFSET], ROM[:gbafix.LOGO_OFFSET])
+        self.assertEqual(rom[gbafix.LOGO_OFFSET:0xA0], gbafix.NINTENDO_LOGO)
         self.assertEqual(rom[0xB3:0xBD], ROM[0xB3:0xBD])
         self.assertEqual(rom[0xBE:len(ROM)], ROM[0xBE:])
+
+    def test_logo(self):
+        """The 156-byte BIOS logo lands at 0x04-0x9F, over whatever was there."""
+        self.assertEqual(len(gbafix.NINTENDO_LOGO), 0x9C)
+        self.assertEqual(gbafix.NINTENDO_LOGO[:4], bytes([0x24, 0xFF, 0xAE, 0x51]))
+        status, err, rom = self.run_fix("--title", "LOGO")
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(rom[0x04:0xA0], gbafix.NINTENDO_LOGO)
 
     def assert_refused(self, args, message):
         status, err, rom = self.run_fix(*args)

@@ -22,6 +22,7 @@ Verified against upstream on 2026-10-04 (Maxmod on 2026-10-09, at the vendored t
 | libgcc (compiler runtime, e.g. division helpers) | GCC | GPL v3 + GCC Runtime Library Exception | None: the exception covers code compiled by GCC |
 | newlib (C library) | toolchain | Mix of BSD-style licenses per file | Mostly "reproduce notice in documentation"; avoid linking it (see below) |
 | C runtime startup + linker script | Serval Engine (`src/gba/crt0.s`, `src/gba/gba.ld`) | MIT | Same as Serval Engine |
+| Nintendo logo (ROM header, 0x04-0x9F) | Nintendo; written by `tools/gbafix.py` | Not licensed: Nintendo's trademark, for interoperability | None, but the GBA BIOS will not boot a cartridge without it ([Nintendo material](#nintendo-material)) |
 
 The text layer's 8x8 font (`sys8`) comes from libtonc and is covered by its notice.
 
@@ -42,7 +43,7 @@ The text layer's 8x8 font (`sys8`) comes from libtonc and is covered by its noti
 ### Rules that keep it this way
 
 - **Never include `tonc_libgba.h`.** It is removed from the vendored copy ([VENDORED.md](../third_party/libtonc/VENDORED.md)). libtonc's libgba compatibility header carries libgba's LGPL v2+ notice and is standalone (nothing else in libtonc includes it). LGPL code statically linked into a ROM would oblige games to allow relinking.
-- **Write our own crt0 and linker script.** devkitARM's GBA startup code (`gba_crt0.s`) is MPL 2.0, which would require every game to tell recipients where to get that file's source. Its linker script (`gba_cart.ld`, by Jeff Frohwein) carries no license, only a note releasing it into the public domain. The engine also needs its own ROM header anyway, without the Nintendo logo.
+- **Write our own crt0 and linker script.** devkitARM's GBA startup code (`gba_crt0.s`) is MPL 2.0, which would require every game to tell recipients where to get that file's source. Its linker script (`gba_cart.ld`, by Jeff Frohwein) carries no license, only a note releasing it into the public domain. The engine also needs its own ROM header anyway (the one field that is Nintendo's, the BIOS logo, is written by `tools/gbafix.py`; see [Nintendo material](#nintendo-material)).
 - **Keep newlib out of the link.** GCC can emit `memcpy`/`memset` calls even in code that never calls libc. The engine provides its own `memcpy`, `memset`, `memmove`, `memcmp` and `strlen` (`src/gba/libc.c`, backed by libtonc's `tonccpy`/`toncset` and linked into every ROM as an object), so newlib and its many notices are not linked. Check the link map when adding code; every ROM's `*_rom_checks` test fails if `libc.a` appears in it ([development.md](development.md#tests)).
 
 ### Provenance note for legal review
@@ -61,4 +62,8 @@ These run on the developer's PC and are not linked into games. Their obligations
 
 ## Nintendo material
 
-The engine ships nothing Nintendo-owned: no BIOS (use mGBA's built-in replacement for emulation) and no logo bitmap in generated ROM headers. Emulators do not require it.
+The BIOS is not shipped: no Nintendo BIOS code is in the engine; emulators use their own (mGBA's built-in replacement, for instance).
+
+A ROM header does carry one Nintendo-owned item: the 156-byte logo bitmap at 0x04-0x9F, which `tools/gbafix.py` writes into every ROM. The GBA BIOS compares those bytes with its own copy and refuses to boot a cartridge whose header differs, so the bitmap is what makes a ROM run on hardware at all; emulators do not check it. It is used for that interoperability only — the same use devkitARM's `gbafix` has made since 2004 — and it stays Nintendo's: it is not covered by the engine's MIT license, and games built with the engine ship it only because the BIOS requires it.
+
+Nothing else Nintendo-owned is in a ROM: no BIOS, no logo variants, no font or art from any Nintendo title.

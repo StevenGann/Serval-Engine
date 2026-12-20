@@ -57,7 +57,7 @@ git ls-files '*.c' '*.h' ':!:third_party/**' | xargs clang-format -i            
 - VRAM, palette RAM and OAM writes happen in VBlank or forced blank.
 - VM opcodes must stay platform-neutral (no hardware addresses, no hard 32-bit dependency).
 - Every ROM-linked dependency must keep games free of license obligations beyond light attribution (MIT-compatible; the engine itself is MIT). Never include libtonc's `tonc_libgba.h` (LGPL), never use devkitARM's crt0/linker script (MPL / no license, only a public-domain dedication), keep newlib out of the link. See `docs/licensing.md`; keep `third_party/licenses/` in sync with dependency updates.
-- Never add Nintendo-owned material (BIOS, header logo bitmap).
+- Never add Nintendo-owned material beyond the header logo the BIOS requires — no BIOS, no other Nintendo art. The logo is written by `tools/gbafix.py` (docs/licensing.md#nintendo-material).
 
 ## Style
 
