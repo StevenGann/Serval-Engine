@@ -1,9 +1,10 @@
 name: Pages
 
 # Builds the documentation site (tools/site/build.py: the docs as pages, the
-# examples gallery with every example running in the browser, the front page),
-# indexes the docs for search with Pagefind and deploys it to GitHub Pages
-# (Settings > Pages > Source: GitHub Actions). See docs/development.md.
+# examples gallery with every example running in the browser and its GBA ROM
+# to download, the front page), indexes the docs for search with Pagefind and
+# deploys it to GitHub Pages (Settings > Pages > Source: GitHub Actions).
+# See docs/development.md.
 on:
   push:
     branches: [main]
@@ -50,6 +51,14 @@ jobs:
           cmake --preset web-release
           cmake --build --preset web-release
 
+      # The ROM each example's page links to for download.
+      - uses: ./.github/actions/setup-gba
+
+      - name: Build the examples for the GBA
+        run: |
+          cmake --preset gba-release
+          cmake --build --preset gba-release
+
       - name: Install the site's requirements
         run: |
           python -m venv build/site-venv
@@ -64,7 +73,8 @@ jobs:
       - name: Build the site
         run: >-
           build/site-venv/bin/python tools/site/build.py --out build/site
-          --web-build build/web-release/examples --base-url "${{ steps.pages.outputs.base_url }}/"
+          --web-build build/web-release/examples --rom-build build/gba-release/examples
+          --base-url "${{ steps.pages.outputs.base_url }}/"
 
       - name: Index the docs for search
         run: build/site-venv/bin/python -m pagefind --site build/site

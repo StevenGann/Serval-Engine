@@ -2,7 +2,7 @@
 """Builds Serval Engine's documentation site: the docs, an examples gallery
 whose examples run in the browser, and a front page.
 
-Usage: tools/site/build.py [--out DIR] [--base-url URL] [--web-build DIR]
+Usage: tools/site/build.py [--out DIR] [--base-url URL] [--web-build DIR] [--rom-build DIR]
 
   --out        where to write the site (default build/site; emptied first)
   --base-url   where the site is published (default the GitHub Pages URL);
@@ -11,13 +11,17 @@ Usage: tools/site/build.py [--out DIR] [--base-url URL] [--web-build DIR]
   --web-build  the web build's examples directory, with one page per example
                (default build/web-release/examples, from
                `cmake --preset web-release && cmake --build --preset web-release`)
+  --rom-build  the GBA build's examples directory, with one .gba per example
+               (default build/gba-release/examples, from
+               `cmake --preset gba-release && cmake --build --preset gba-release`);
+               each example's page links to its ROM for download
 
 Every docs/*.md becomes a page (docs/vm.md -> docs/vm/index.html; docs/README.md
 -> docs/index.html). Links between docs become links between pages; links to
 other files in the repository become GitHub links. examples/gallery.toml lists
 the examples: each gets a card with a thumbnail taken by tools/web-shots.py
-(needs Chrome or Chromium), a page with its description and source, and its
-built web page. The build fails if an example directory has no entry in the
+(needs Chrome or Chromium), a page with its description, source and a link to
+its GBA ROM, and its built web page. The build fails if an example directory has no entry in the
 manifest, and after writing the site it checks every local link and anchor
 and fails listing the broken ones.
 
@@ -629,6 +633,7 @@ def example_article(name, entry, tags, controls, page):
     {controls}
     <p class="example-links">
       <a class="button" href="{rel(page, f"examples/{name}/play.html")}" target="_blank" rel="noopener">Open full page</a>
+      <a class="button" href="{rel(page, f"examples/{name}/{name}.gba")}" download>Download ROM (.gba)</a>
       <a class="button" href="{github_url(f"examples/{name}")}">View on GitHub</a>
     </p>
   </div>
@@ -645,7 +650,7 @@ def example_article(name, entry, tags, controls, page):
 </article>"""
 
 
-def build_examples(site, manifest, web_build):
+def build_examples(site, manifest, web_build, rom_build):
     examples = manifest["examples"]
     tags = manifest["tags"]
     controls = controls_line()
@@ -655,8 +660,14 @@ def build_examples(site, manifest, web_build):
             fail(f"{page_src} is missing: build the web examples first "
                  "(cmake --preset web-release && cmake --build --preset web-release)")
             continue
+        rom_src = rom_build / f"{name}.gba"
+        if not rom_src.is_file():
+            fail(f"{rom_src} is missing: build the GBA examples first "
+                 "(cmake --preset gba-release && cmake --build --preset gba-release)")
+            continue
         (site.out / "examples" / name).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(page_src, site.out / "examples" / name / "play.html")
+        shutil.copyfile(rom_src, site.out / "examples" / name / f"{name}.gba")
     if errors:
         return
     take_thumbnails(manifest, web_build, site.out)
@@ -696,7 +707,8 @@ def build_examples(site, manifest, web_build):
   <header class="gallery-head">
     <h1>Examples</h1>
     <p class="lead">{count} games and demos made with Serval Engine. Each one runs here in your browser, built
-      from the same C as its GBA ROM. Open one to play it, see what it demonstrates and read its source.</p>
+      from the same C as its GBA ROM, and its page has the ROM to download. Open one to play it, see what it
+      demonstrates and read its source.</p>
   </header>
   <div class="filters">
     <div class="tag-filter" role="group" aria-label="Show examples using">{''.join(tag_buttons)}</div>
@@ -904,14 +916,20 @@ def main():
     parser.add_argument("--out", default=str(ROOT / "build/site"))
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
     parser.add_argument("--web-build", default=str(ROOT / "build/web-release/examples"))
+    parser.add_argument("--rom-build", default=str(ROOT / "build/gba-release/examples"))
     args = parser.parse_args()
     out = Path(args.out).resolve()
     web_build = Path(args.web_build).resolve()
+    rom_build = Path(args.rom_build).resolve()
 
     if not web_build.is_dir():
         sys.exit(f"build.py: no web build at {web_build}\n"
                  "Build the examples for the web first: cmake --preset web-release && "
                  "cmake --build --preset web-release (or pass --web-build DIR)")
+    if not rom_build.is_dir():
+        sys.exit(f"build.py: no GBA build at {rom_build}\n"
+                 "Build the examples for the GBA first: cmake --preset gba-release && "
+                 "cmake --build --preset gba-release (or pass --rom-build DIR)")
     manifest = load_manifest()
     if errors:
         sys.exit("build.py: examples/gallery.toml:\n  " + "\n  ".join(errors))
@@ -922,7 +940,7 @@ def main():
     site = Site(out, args.base_url)
     copy_static(out)
     build_docs(site)
-    build_examples(site, manifest, web_build)
+    build_examples(site, manifest, web_build, rom_build)
     if not errors:
         build_home(site, manifest)
     if errors:

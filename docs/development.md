@@ -397,17 +397,18 @@ The `planned_api` test fails on a `SERVAL_PLANNED` anywhere else (a field, a typ
 
 ## Documentation site
 
-The docs and the examples are also a website, published on GitHub Pages: <https://stevengann.com/Serval-Engine/>. `tools/site/build.py` makes it: every `docs/*.md` as a page (links between docs become links between pages, links to other files in the repository become GitHub links, `mermaid` blocks become diagrams), a gallery in which every example runs in the browser next to its description (from its `main.c` header comment) and its source, and a front page. Search over the docs is Pagefind's. To build it and look at it (Python 3.11 or later):
+The docs and the examples are also a website, published on GitHub Pages: <https://stevengann.com/Serval-Engine/>. `tools/site/build.py` makes it: every `docs/*.md` as a page (links between docs become links between pages, links to other files in the repository become GitHub links, `mermaid` blocks become diagrams), a gallery in which every example runs in the browser next to its description (from its `main.c` header comment) and its source, and a front page. Each example's page also links to its GBA ROM for download, built from the same C as its page. Search over the docs is Pagefind's. To build it and look at it (Python 3.11 or later):
 
 ```sh
 python3 -m venv build/site-venv && build/site-venv/bin/pip install -r tools/site/requirements.txt  # once
+cmake --preset gba-release && cmake --build --preset gba-release   # the examples' ROMs
 cmake --preset web-release && cmake --build --preset web-release   # the examples' pages
 build/site-venv/bin/python tools/site/build.py                     # -> build/site/
 build/site-venv/bin/python -m pagefind --site build/site            # the search index
 python3 -m http.server -d build/site                               # http://localhost:8000/
 ```
 
-The generator, its page template, styles and scripts are in `tools/site/`, with its pinned requirements (Markdown, syntax highlighting, Pagefind). It takes each example's thumbnail with `tools/web-shots.py`, so it needs Chrome or Chromium, and it fails rather than publish a broken site: an example directory without an entry in `examples/gallery.toml`, a doc missing from the sidebar (`NAV` in `build.py`), a link to a file that doesn't exist, or any local link or `#anchor` in its output that doesn't resolve (it lists them). Every link in the site is relative, so it works at any path. Diagrams use Mermaid from jsDelivr, at the version pinned in `build.py`.
+The generator, its page template, styles and scripts are in `tools/site/`, with its pinned requirements (Markdown, syntax highlighting, Pagefind). It takes each example's thumbnail with `tools/web-shots.py`, so it needs Chrome or Chromium, and it fails rather than publish a broken site: an example directory without an entry in `examples/gallery.toml`, a doc missing from the sidebar (`NAV` in `build.py`), a link to a file that doesn't exist, a ROM missing from the GBA build (`--rom-build`, default `build/gba-release/examples`), or any local link or `#anchor` in its output that doesn't resolve (it lists them). Every link in the site is relative, so it works at any path. Diagrams use Mermaid from jsDelivr, at the version pinned in `build.py`.
 
 `examples/gallery.toml` describes each example for the gallery: its title (the ROM's `TITLE`), a one-line summary, tags from the vocabulary at the top of the file, a level (one to four stars: how much the example asks of a reader) and how to take its thumbnail (a frame and scripted buttons, as for `web-shots.py`: real gameplay, not the splash or a title screen). **A new example needs an entry**, or the site's build fails.
 
@@ -422,7 +423,7 @@ The generator, its page template, styles and scripts are in `tools/site/`, with 
 
 The ARM toolchain and mGBA versions are set in `.github/actions/setup-gba/action.yml`; `mgba-rom-test` is built once and cached. The Emscripten version is set in the web job (and in `pages.yml`).
 
-**Pages** (`.github/workflows/pages.yml`), on pushes to `main` and manual runs: builds the examples with the `web-release` preset, then the [documentation site](#documentation-site) and its search index, and deploys it to GitHub Pages (the repository's Pages source must be set to GitHub Actions).
+**Pages** (`.github/workflows/pages.yml`), on pushes to `main` and manual runs: builds the examples with the `gba-release` and `web-release` presets, then the [documentation site](#documentation-site) and its search index, and deploys it to GitHub Pages (the repository's Pages source must be set to GitHub Actions).
 
 **Release** (`.github/workflows/release.yml`):
 
