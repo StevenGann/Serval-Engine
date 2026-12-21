@@ -6,13 +6,13 @@
 
 #define MERCY 45     // frames a bite keeps the next ones off
 #define DIAGONAL 181 // 256ths: 1 / sqrt(2), so a diagonal is no faster
-#define STRIDE 5     // frames a stride's frame shows
+#define BEAT FX(3)   // distance between gallop poses
 
 u32 player;
 int hp;
 bool facing_left;
 static int mercy;            // frames left blinking after a bite
-static int stride;           // frames run without stopping
+static FIXED stride;         // distance into the gallop cycle
 static int auto_dx, auto_dy; // the demo: the way it has decided to run
 
 void player_spawn(FIXED x, FIXED y) {
@@ -93,14 +93,16 @@ void player_update(void) {
         dy = auto_dy;
     }
     FIXED speed = prowl_speed(upgrades[PROWL_PAWS]);
+    // Count distance before normalizing diagonals. Paw upgrades speed
+    // up the gait by the same amount as the player.
+    spr_frame[player] = dx || dy ? (u8)(1 + stride / BEAT) : 0;
+    stride = dx || dy ? (stride + speed) % (GALLOP_FRAMES * BEAT) : 0;
     if (dx && dy)
         speed = speed * DIAGONAL / 256;
     vel_x[player] = dx * speed;
     vel_y[player] = dy * speed;
     if (dx)
         facing_left = dx < 0;
-    stride = dx || dy ? stride + 1 : 0;
-    spr_frame[player] = stride ? (u8)(1 + stride / STRIDE % 4) : 0;
 
     if (mercy > 0)
         mercy--;

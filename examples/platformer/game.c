@@ -371,7 +371,7 @@ static void show_stage_card(void) {
 
 // The serval at twice its size, running in place left of the lives.
 static void draw_stage_card(void) {
-    u8 frame = (state_timer / 6) % 2 ? SERVAL_RUN2 : SERVAL_RUN1;
+    u8 frame = SERVAL_RUN + ((CARD_FRAMES - state_timer) / 3) % STRIDE_POSES;
     sprite_draw_ex(SPR_SERVAL_SMALL, frame, 15 * 8 - 26, 11 * 8 - 4, 0, FX(2), FX(2), 0);
 }
 

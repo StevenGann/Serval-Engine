@@ -89,6 +89,8 @@ enum {
     PF_WALK1,
     PF_WALK2,
     PF_WALK3,
+    PF_WALK4,
+    PF_WALK5,
     PF_HAPPY, // eyes shut in a smile, head up
     PF_EAT0,  // head down at the bowl
     PF_EAT1,
@@ -104,6 +106,7 @@ enum {
     PET_FRAMES,
 };
 
+#define WALK_FRAMES (PF_WALK5 - PF_WALK0 + 1)
 #define LAMP_FRAMES 3 // lit, lit flickering, dark
 #define DROP_FRAMES 3
 #define BOWL_FRAMES 3

@@ -196,7 +196,7 @@ static void draw_serval(const ClimbState* s) {
     else if (v.land)
         frame = PF_LAND;
     else if (v.moving)
-        frame = PF_WALK0 + (int)((s->frame / 5) % 4);
+        frame = PF_WALK0 + (int)((s->frame / 2) % WALK_FRAMES);
     else
         frame = PF_STAND;
     sprite_draw((u16)(SPR_KITTEN + v.stage), (u8)frame, fx - 16, fy - 31,

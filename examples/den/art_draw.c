@@ -1125,10 +1125,15 @@ static const Pose poses[PET_FRAMES] = {
     [PF_STAND] = {POSE_STAND, {0, -1, 0, 1}, {0}, 0, 0, 0, 0, 0, EARS_UP, EYES_OPEN, 0},
     [PF_STAND_TAIL] = {POSE_STAND, {0, -1, 0, 1}, {0}, 0, 0, 0, -2, -3, EARS_UP, EYES_OPEN, 0},
     [PF_BLINK] = {POSE_STAND, {0, -1, 0, 1}, {0}, 0, 0, 0, 0, 0, EARS_UP, EYES_SHUT, 0},
-    [PF_WALK0] = {POSE_STAND, {3, -2, -2, 3}, {0}, 0, 1, 0, 0, 0, EARS_UP, EYES_OPEN, 0},
-    [PF_WALK1] = {POSE_STAND, {0, 1, 1, 0}, {0, 2, 2, 0}, -1, 1, -1, 1, -1, EARS_UP, EYES_OPEN, 0},
-    [PF_WALK2] = {POSE_STAND, {-2, 3, 3, -2}, {0}, 0, 1, 0, 0, 0, EARS_UP, EYES_OPEN, 0},
-    [PF_WALK3] = {POSE_STAND, {1, 0, 0, 1}, {2, 0, 0, 2}, -1, 1, -1, 1, -1, EARS_UP, EYES_OPEN, 0},
+    // Each paw bears weight for four beats and swings for two. The hind
+    // paw lands a beat before the forepaw on the same side.
+    [PF_WALK0] = {POSE_STAND, {5, -4, 2, -4}, {0, 0, 0, 2}, 0, 1, 0, -1, -1, EARS_UP, EYES_OPEN, 0},
+    [PF_WALK1] =
+        {POSE_STAND, {2, -4, -1, 1}, {0, 2, 0, 3}, -1, 0, 0, -1, -2, EARS_UP, EYES_OPEN, 0},
+    [PF_WALK2] = {POSE_STAND, {-1, 1, -4, 5}, {0, 3, 0, 0}, 0, 0, -1, 0, -2, EARS_UP, EYES_OPEN, 0},
+    [PF_WALK3] = {POSE_STAND, {-4, 5, -4, 2}, {0, 0, 2, 0}, 0, 1, 0, 1, 0, EARS_UP, EYES_OPEN, 0},
+    [PF_WALK4] = {POSE_STAND, {-4, 2, 1, -1}, {2, 0, 3, 0}, -1, 0, 0, 0, 1, EARS_UP, EYES_OPEN, 0},
+    [PF_WALK5] = {POSE_STAND, {1, -1, 5, -4}, {3, 0, 0, 0}, 0, 0, -1, -1, 0, EARS_UP, EYES_OPEN, 0},
     [PF_HAPPY] = {POSE_STAND, {0, -1, 0, 1}, {0}, 0, 0, -1, -2, -4, EARS_UP, EYES_HAPPY, 0},
     [PF_EAT0] = {POSE_STAND, {1, 0, 0, 1}, {0}, 0, 2, 9, 0, 0, EARS_UP, EYES_SHUT, 0},
     [PF_EAT1] = {POSE_STAND, {1, 0, 0, 1}, {0}, 0, 2, 8, 0, 0, EARS_UP, EYES_SHUT, 1},
@@ -1276,7 +1281,7 @@ static void leg(const Build* b, int jx, int jy, int fx, int lift, bool hind, boo
         capsule(jx, jy, hx, hy, b->leg_r + Q(0.3), kind, PART_LEG);
         capsule(hx, hy, px, py, b->leg_r, kind, PART_LEG);
     } else if (lift > 0) {
-        int kx = (jx + px) / 2 + lift * 3, ky = (jy + py) / 2;
+        int kx = (jx + px) / 2 + lift, ky = (jy + py) / 2;
         capsule(jx, jy, kx, ky, b->leg_r, kind, PART_LEG);
         capsule(kx, ky, px, py, b->leg_r, kind, PART_LEG);
     } else {
@@ -1423,6 +1428,8 @@ enum {
     KB_WALK1,
     KB_WALK2,
     KB_WALK3,
+    KB_WALK4,
+    KB_WALK5,
     KB_SIT,
     KB_LIE,
     KB_CURL0,
@@ -1436,13 +1443,17 @@ static const char* const kit_bodies[KB_COUNT][8] = {
     [KB_TAIL] = {".k..............", "..cchhbhbcwww...", "...hcbccacww....", "...ccfacbcws....",
                  "...sccwwwscs....", "...wwd...wwd....", "...wwd...wwd....", "...cwwd..cwwd..."},
     [KB_WALK0] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
-                  "...sccwwwscs....", "...wwd...wwd....", "..wwd.....wwd...", ".cwwd.....cwwd.."},
-    [KB_WALK1] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
-                  "...sccwwwscs....", "...wwd...wwd....", "...wwdd..wwdd...", "...ccc...ccc...."},
-    [KB_WALK2] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
-                  "...sccwwwscs....", "...dcc...dcc....", "..dcc.....dcc...", ".ddcc....ddccc.."},
+                  "...sccwwwscs....", "...wwdd..dww....", "..ww.dd.d..ww...", ".cww....dd..cw.."},
+    [KB_WALK1] = {".k..............", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...wwd...dww....", "...wwdd..wwd....", "...cw....cw....."},
+    [KB_WALK2] = {".k..............", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...dww...wwd....", "..d.ww..ww.dd...", ".dd..cw.cw..dd.."},
     [KB_WALK3] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
-                  "...sccwwwscs....", "...dcc...dcc....", "...dccc..dccc...", "...ddd....ddd..."},
+                  "...sccwwwscs....", "...dww...wwd....", "..dd.ww.ww.dd...", ".dd..cw.cw..dd.."},
+    [KB_WALK4] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...dww...wwd....", "...dww...dww....", "...dd....dd....."},
+    [KB_WALK5] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...wwd...dww....", "..ww.dd.dd.ww...", ".cw..dd.....cw.."},
     [KB_SIT] = {"................", "......hhbcw.....", "....hhcacsw.....", "...hcccfcsw.....",
                 "..hcacccccw.....", "..ccccccscw.....", ".kcccsswccw.....", "kkccccsccccc...."},
     [KB_LIE] = {"................", "................", "................", "...hhhhhb.......",
@@ -1458,7 +1469,8 @@ static const u8 kit_frames[PET_FRAMES][4] = {
     [PF_STAND] = {KB_STAND, KH_OPEN, 6, 1},  [PF_STAND_TAIL] = {KB_TAIL, KH_OPEN, 6, 1},
     [PF_BLINK] = {KB_STAND, KH_SHUT, 6, 1},  [PF_WALK0] = {KB_WALK0, KH_OPEN, 6, 1},
     [PF_WALK1] = {KB_WALK1, KH_OPEN, 6, 0},  [PF_WALK2] = {KB_WALK2, KH_OPEN, 6, 1},
-    [PF_WALK3] = {KB_WALK3, KH_OPEN, 6, 0},  [PF_HAPPY] = {KB_TAIL, KH_HAPPY, 6, 1},
+    [PF_WALK3] = {KB_WALK3, KH_OPEN, 6, 1},  [PF_WALK4] = {KB_WALK4, KH_OPEN, 6, 0},
+    [PF_WALK5] = {KB_WALK5, KH_OPEN, 6, 1},  [PF_HAPPY] = {KB_TAIL, KH_HAPPY, 6, 1},
     [PF_EAT0] = {KB_STAND, KH_SHUT, 6, 6},   [PF_EAT1] = {KB_STAND, KH_SHUT, 6, 7},
     [PF_SIT] = {KB_SIT, KH_SAD, 5, 3},       [PF_SIT1] = {KB_SIT, KH_SAD, 5, 4},
     [PF_LIE] = {KB_LIE, KH_SAD, 6, 7},       [PF_LIE1] = {KB_LIE, KH_SAD_SHUT, 6, 7},

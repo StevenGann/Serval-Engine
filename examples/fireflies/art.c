@@ -99,23 +99,7 @@ static const char* const serval_body[16] = {
     "....KDSOOOOSLLSSSLLLOOOLLK......", "....KDSOOOSLLWWWWWLLSSOOLK......",
 };
 
-// Legs (and the tail's tip) under the body: standing, and the two strides
-// of the walk (near legs in fur, far ones in shade).
-enum { LEGS_STAND, LEGS_STRIDE1, LEGS_STRIDE2, LEG_POSES };
-static const char* const serval_legs[LEG_POSES][8] = {
-    [LEGS_STAND] = {"....KOKSSKKKKKKKKKKKKKKSSK......", "....KDKKSOKSSK.....KSOKSSK......",
-                    "....KOKKSOKSSK.....KSOKSSK......", "....KDKKSOKSSK.....KSOKSSK......",
-                    "....KDK.KSOKSK.....KSOKSK.......", ".....K..KSOKSK.....KSOKSK.......",
-                    "........KDSKDK.....KDSKDK.......", "........KKKKKK.....KKKKKK......."},
-    [LEGS_STRIDE1] = {"....KOKSSKKKKKKKKKKKKKKSSK......", "....KDKKSOKKSK.....KSKKSOK......",
-                      "....KOKKSOK.KSK...KSSK.KSOK.....", "....KDK.KSOK.KSK..KSK...KSOK....",
-                      "....KDK.KSOK.KSK..KSK...KSOK....", ".....K.KSOK...KSKKSK.....KSOK...",
-                      ".......KDSK...KDKKDK.....KDSK...", ".......KKKK...KKKKKK.....KKKK..."},
-    [LEGS_STRIDE2] = {"....KOKSSKKKKKKKKKKKKKKSSK......", "....KDKKSKKSOK.....KSOKKSK......",
-                      "....KOKKSK.KSOK...KSOK.KSK......", "....KDKKSK..KSOK..KSOK..KSK.....",
-                      "....KDKKSK..KSOK..KSOK..KSK.....", ".....KKSK....KSOKKSOK....KSK....",
-                      "......KDK....KDSKKDSK....KDK....", "......KKK....KKKKKKKK....KKK...."},
-};
+#include "../serval_walk.h"
 
 // Sitting (time is up): the head as standing, the body sat down, the tail
 // curled on the ground.
@@ -155,8 +139,8 @@ static u32* serval_frame(u32* out, int pose, int legs, bool blink) {
         draw(serval_body, 10, 0, 8, serval_keys, blink);
         draw(serval_sitting, 14, 0, 18, serval_keys, blink);
     } else {
-        draw(serval_body, 16, 0, 8, serval_keys, blink);
-        draw(serval_legs[legs], 8, 0, 24, serval_keys, blink);
+        draw(serval_body, 16, 0, 8 - walk_lift[legs], serval_keys, blink);
+        draw(serval_legs[legs], 8 + walk_lift[legs], 0, 24 - walk_lift[legs], serval_keys, blink);
     }
     moonlight();
     return canvas_pack(out);
@@ -300,19 +284,19 @@ static void sparkle_sparks(int f) {
 
 // --- Sprites -------------------------------------------------------------------------
 
-#define SERVAL_TILES 16                          // per 32x32 frame
-#define T_IDLE 0                                 // 2 frames: standing, blinking
-#define T_WALK (T_IDLE + 2 * SERVAL_TILES)       // 4 frames: stride, stand, stride, stand
-#define T_SIT (T_WALK + 4 * SERVAL_TILES)        // 2 frames: sitting, blinking
-#define T_SPARKLE (T_SIT + 2 * SERVAL_TILES)     // SPARKLE_FRAMES of 16
-#define T_CORE (T_SPARKLE + SPARKLE_FRAMES * 16) // GLOW_COUNT of 1
-#define T_HALO (T_CORE + GLOW_COUNT)             // HALO_COUNT of 4
+#define SERVAL_TILES 16                             // per 32x32 frame
+#define T_IDLE 0                                    // 2 frames: standing, blinking
+#define T_WALK (T_IDLE + 2 * SERVAL_TILES)          // eight walking poses
+#define T_SIT (T_WALK + WALK_FRAMES * SERVAL_TILES) // 2 frames: sitting, blinking
+#define T_SPARKLE (T_SIT + 2 * SERVAL_TILES)        // SPARKLE_FRAMES of 16
+#define T_CORE (T_SPARKLE + SPARKLE_FRAMES * 16)    // GLOW_COUNT of 1
+#define T_HALO (T_CORE + GLOW_COUNT)                // HALO_COUNT of 4
 #define OBJ_TILES (T_HALO + HALO_COUNT * 4)
 
 static u32 obj_tiles[OBJ_TILES * 8] SERVAL_EWRAM_BSS;
 
 static const u8 idle_times[2] = {150, 6};
-static const u8 walk_times[4] = {7, 7, 7, 7};
+static const u8 walk_times[WALK_FRAMES] = {2, 1, 2, 1, 2, 1, 2, 1};
 
 #define SERVAL_SPRITE(first, frames, times)                                                        \
     {.size = SPRITE_32x32,                                                                         \
@@ -336,7 +320,7 @@ static const u8 walk_times[4] = {7, 7, 7, 7};
 
 static const SpriteAsset sprites[SPRITE_COUNT] = {
     [SPR_SERVAL_IDLE] = SERVAL_SPRITE(T_IDLE, 2, idle_times),
-    [SPR_SERVAL_WALK] = SERVAL_SPRITE(T_WALK, 4, walk_times),
+    [SPR_SERVAL_WALK] = SERVAL_SPRITE(T_WALK, WALK_FRAMES, walk_times),
     [SPR_SERVAL_SIT] = SERVAL_SPRITE(T_SIT, 2, idle_times),
     [SPR_FIREFLY] = FIREFLY_SPRITE(blink_pieces, FIREFLY_FRAMES, blink_times, 0),
     [SPR_FIREFLY_FADE] =
@@ -379,10 +363,8 @@ static void build_sprites(void) {
     out = serval_frame(out, POSE_STANDING, LEGS_STAND, false);
     out = serval_frame(out, POSE_STANDING, LEGS_STAND, true);
     // T_WALK
-    out = serval_frame(out, POSE_STANDING, LEGS_STRIDE1, false);
-    out = serval_frame(out, POSE_STANDING, LEGS_STAND, false);
-    out = serval_frame(out, POSE_STANDING, LEGS_STRIDE2, false);
-    out = serval_frame(out, POSE_STANDING, LEGS_STAND, false);
+    for (int f = 1; f < LEG_POSES; f++)
+        out = serval_frame(out, POSE_STANDING, f, false);
     // T_SIT
     out = serval_frame(out, POSE_SITTING, 0, false);
     out = serval_frame(out, POSE_SITTING, 0, true);

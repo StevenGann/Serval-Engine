@@ -35,7 +35,7 @@
 
 enum {
     SPR_SERVAL_IDLE,  // 32x32, standing, blinking now and then
-    SPR_SERVAL_WALK,  // 32x32, a four-frame walk
+    SPR_SERVAL_WALK,  // 32x32, an eight-frame walk
     SPR_SERVAL_SIT,   // 32x32, sitting (time is up), blinking
     SPR_FIREFLY,      // 8x8 and a halo, blinking (FIREFLY_FRAMES frames, looping)
     SPR_FIREFLY_FADE, // 8x8 and a halo, its glow dissolving (plays once)

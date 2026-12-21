@@ -134,8 +134,10 @@ void puff(FIXED x, FIXED y);
 
 // --- Art (art.c) -----------------------------------------------------------------
 
+#define GALLOP_FRAMES 8
+
 enum {
-    SPR_SERVAL,    // 32x32: standing, four strides
+    SPR_SERVAL,    // 32x32: standing, eight gallop poses
     SPR_MOUSE,     // the foes: 16x16, two frames each (animated)
     SPR_BEETLE,    //
     SPR_BAT,       //

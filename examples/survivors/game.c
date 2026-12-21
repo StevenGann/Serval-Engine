@@ -653,8 +653,8 @@ void game_frame(void) {
     // every entity, higher spr_depth in front (game.h lists the depths).
     if (state == TITLE) {
         // The serval at twice its size (the 32 x 32 art's middle at 120, 84).
-        sprite_draw_ex(SPR_SERVAL, (u8)(1 + state_timer / 5 % 4), SCREEN_W / 2 - 16, 68, 0, FX(2),
-                       FX(2), 0);
+        sprite_draw_ex(SPR_SERVAL, (u8)(1 + state_timer / 3 % GALLOP_FRAMES), SCREEN_W / 2 - 16, 68,
+                       0, FX(2), FX(2), 0);
     } else {
         if (state == LEVELUP)
             for (int n = 0; n < offer_count; n++)

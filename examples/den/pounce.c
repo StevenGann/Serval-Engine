@@ -129,7 +129,7 @@ static void draw_serval(const PounceState* s) {
     else if (s->crouch)
         frame = v.moving && (s->frame / 10) % 4 == 3 ? PF_LAND : PF_CROUCH;
     else if (v.moving)
-        frame = PF_WALK0 + (int)((s->frame / 6) % 4);
+        frame = PF_WALK0 + (int)((s->frame / 4) % WALK_FRAMES);
     else
         frame = (s->frame / 70) % 3 == 2 && (s->frame % 70) < 14 ? PF_STAND_TAIL : PF_STAND;
     sprite_draw((u16)(SPR_KITTEN + v.stage), (u8)frame, fx - 16, fy - 31,

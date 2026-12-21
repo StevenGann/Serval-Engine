@@ -125,7 +125,7 @@ static void draw_court(const YarnState* s, bool paw_visible) {
             sprite_draw(SPR_SPARK, (u8)((HIT_FRAMES - v.hit) * SPARK_FRAMES / HIT_FRAMES), px - 4,
                         s->paw_y - 12, 0);
         }
-        int frame = v.hit ? PF_HAPPY : v.moving ? PF_WALK0 + (int)(f / 6 % 4) : PF_STAND;
+        int frame = v.hit ? PF_HAPPY : v.moving ? PF_WALK0 + (int)(f / 3 % WALK_FRAMES) : PF_STAND;
         sprite_draw((u16)(SPR_KITTEN + v.stage), (u8)frame, px - dir * back - body / 2, top,
                     v.left ? SPRITE_FLIP_H : 0);
     }

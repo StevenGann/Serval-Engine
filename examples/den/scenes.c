@@ -130,7 +130,7 @@ static int idle_frame(int k, int phase) {
 }
 
 static int walk_frame(int k) {
-    return PF_WALK0 + k / 8 % 4;
+    return PF_WALK0 + k / 4 % WALK_FRAMES;
 }
 
 // Hearts rising from (x, y), one every 20 frames.

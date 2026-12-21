@@ -481,7 +481,7 @@ static bool ending_update(void) {
     // The serval, behind the near layer: the den's opening hides it.
     if (!ending.home) {
         ending.serval_x += ENDING_WALK_SPEED;
-        u8 frame = (ending.serval_x / 6) % 2 ? SERVAL_RUN2 : SERVAL_RUN1;
+        u8 frame = SERVAL_WALK + ((ending.serval_x + TILE) / 3) % STRIDE_POSES;
         sprite_draw(SPR_SERVAL_SMALL, frame, ending.serval_x, ENDING_GROUND_Y - 15,
                     SPRITE_BEHIND_PLAYFIELD);
         ending.home = ending.serval_x + 6 >= ENDING_DEN_X;

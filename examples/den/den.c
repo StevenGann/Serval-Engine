@@ -20,7 +20,9 @@
 enum { CUE_NONE, CUE_EAT, CUE_PETTED, CUE_MEDICINE, CUE_CLEAN };
 
 static struct {
-    int x, y;   // the paws' middle, Q4 (sixteenths of a pixel)
+    int x, y; // the paws' middle, Q4 (sixteenths of a pixel)
+    int walk_frame;
+    int stride; // distance into the current step cycle, Q4
     int tx, ty; // where it is walking to
     bool walking, left, placed;
     int wait; // frames before it walks again
@@ -68,6 +70,10 @@ static bool walk_to(int stage) {
         cat.walking = false;
         return true;
     }
+    // Shorter steps for the kitten. Restart on contact after a rest.
+    int beat = stage == STAGE_KITTEN ? 2 * 16 : 3 * 16;
+    cat.stride = cat.walking ? (cat.stride + s) % (beat * WALK_FRAMES) : 0;
+    cat.walk_frame = PF_WALK0 + cat.stride / beat;
     cat.walking = true;
     cat.left = dx < 0 || (dx == 0 && cat.left);
     // move along the larger axis at full speed, the other in proportion
@@ -188,7 +194,7 @@ CareResult den_care(Pet* p, CareAction a, u32 now) {
 // The pet's frame for this moment.
 static int pet_frame(const Pet* p, PetMood mood, u32 f) {
     if (p->asleep)
-        return cat.walking ? PF_WALK0 + (int)(f / 8 % 4) : ((f / 40) & 1 ? PF_SLEEP1 : PF_SLEEP0);
+        return cat.walking ? cat.walk_frame : ((f / 40) & 1 ? PF_SLEEP1 : PF_SLEEP0);
     if (mood >= MOOD_SICK)
         return (f / 90) % 3 == 2 ? PF_LIE1 : PF_LIE;
     if (cat.cue == CUE_EAT)
@@ -198,7 +204,7 @@ static int pet_frame(const Pet* p, PetMood mood, u32 f) {
     if (mood == MOOD_SAD)
         return (f / 50) % 4 == 3 ? PF_SIT1 : PF_SIT;
     if (cat.walking)
-        return PF_WALK0 + (int)(f / 8 % 4);
+        return cat.walk_frame;
     u32 k = f % 240;
     if (k < 8)
         return PF_BLINK;

@@ -345,8 +345,13 @@ void player_update_sprite(bool goal_slide) {
         frame = SERVAL_SKID; // the art faces back the other way
         flags = input_dir > 0 ? SPRITE_FLIP_H : 0;
     } else if (vel_x[i] != 0) {
-        run_phase += int_abs(vel_x[i]);
-        frame = (run_phase / FX(6)) % 2 ? SERVAL_RUN2 : SERVAL_RUN1;
+        // The same foot leads both cycles. Lengthen the stride at speed
+        // without resetting the phase when the player presses or releases B.
+        int speed = int_abs(vel_x[i]);
+        bool running = speed > WALK_MAX;
+        run_phase += running ? speed * 3 / 4 : speed;
+        run_phase %= STRIDE_POSES * FX(3);
+        frame = (running ? SERVAL_RUN : SERVAL_WALK) + run_phase / FX(3);
     } else {
         run_phase = 0;
     }

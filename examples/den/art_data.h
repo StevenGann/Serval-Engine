@@ -11,7 +11,7 @@
 #include "art_internal.h"
 
 #define ART_BG_TILES 954  // 30528 bytes
-#define ART_OBJ_TILES 927 // 29664 bytes
+#define ART_OBJ_TILES 999 // 31968 bytes
 
 extern const u32 art_bg_tiles[ART_BG_TILES * 8];
 extern const Metatile art_den_metatiles[DEN_W * MAP_H];

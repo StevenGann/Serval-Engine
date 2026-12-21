@@ -68,22 +68,7 @@ static const char* const serval_body[16] = {
     "....KDSOOOOSLLSSSLLLOOOLLK......", "....KDSOOOSLLWWWWWLLSSOOLK......",
 };
 
-// Standing, then the two strides of the walk: frames 0, 1 and 2.
-#define SERVAL_FRAMES 3
-static const char* const serval_legs[SERVAL_FRAMES][8] = {
-    {"....KOKSSKKKKKKKKKKKKKKSSK......", "....KDKKSOKSSK.....KSOKSSK......",
-     "....KOKKSOKSSK.....KSOKSSK......", "....KDKKSOKSSK.....KSOKSSK......",
-     "....KDK.KSOKSK.....KSOKSK.......", ".....K..KSOKSK.....KSOKSK.......",
-     "........KDSKDK.....KDSKDK.......", "........KKKKKK.....KKKKKK......."},
-    {"....KOKSSKKKKKKKKKKKKKKSSK......", "....KDKKSOKKSK.....KSKKSOK......",
-     "....KOKKSOK.KSK...KSSK.KSOK.....", "....KDK.KSOK.KSK..KSK...KSOK....",
-     "....KDK.KSOK.KSK..KSK...KSOK....", ".....K.KSOK...KSKKSK.....KSOK...",
-     ".......KDSK...KDKKDK.....KDSK...", ".......KKKK...KKKKKK.....KKKK..."},
-    {"....KOKSSKKKKKKKKKKKKKKSSK......", "....KDKKSKKSOK.....KSOKKSK......",
-     "....KOKKSK.KSOK...KSOK.KSK......", "....KDKKSK..KSOK..KSOK..KSK.....",
-     "....KDKKSK..KSOK..KSOK..KSK.....", ".....KKSK....KSOKKSOK....KSK....",
-     "......KDK....KDSKKDSK....KDK....", "......KKK....KKKKKKKK....KKK...."},
-};
+#include "../serval_walk.h"
 
 // The lamp's post and lantern, 16x32; the flame (W) is 6-7 rows below the
 // top, 9 pixels above the post's center.
@@ -99,9 +84,9 @@ static const char* const lamp_post[32] = {
 };
 #define FLAME_ABOVE_CENTER 9
 
-// Tiles drawn at boot (draw_sprites): 3 serval frames of 16 tiles, the
+// Tiles drawn at boot (draw_sprites): 9 serval frames of 16 tiles, the
 // shadow (32x8), a wisp (16x16), the post (16x32) and the halo (32x32).
-static u32 serval_tiles[SERVAL_FRAMES * 16 * 8] SERVAL_EWRAM_BSS;
+static u32 serval_tiles[LEG_POSES * 16 * 8] SERVAL_EWRAM_BSS;
 static u32 shadow_tiles[4 * 8] SERVAL_EWRAM_BSS;
 static u32 wisp_tiles[4 * 8] SERVAL_EWRAM_BSS;
 static u32 post_tiles[8 * 8] SERVAL_EWRAM_BSS;
@@ -120,7 +105,7 @@ static const SpriteAsset sprites[SPRITE_COUNT] = {
     // Drawn at its feet's middle.
     [SPR_SERVAL] = {.size = SPRITE_32x32,
                     .tiles = serval_tiles,
-                    .frame_count = SERVAL_FRAMES,
+                    .frame_count = LEG_POSES,
                     .palette_slot = PAL_SERVAL,
                     .origin_x = 16,
                     .origin_y = 31},
@@ -170,10 +155,10 @@ static void rings(int w, int h, const int limits[4]) {
 
 static void draw_sprites(void) {
     u32* out = serval_tiles;
-    for (u32 f = 0; f < SERVAL_FRAMES; f++) {
+    for (u32 f = 0; f < LEG_POSES; f++) {
         canvas_begin(32, 32);
-        canvas_draw(serval_body, 16, 0, 8, serval_keys);
-        canvas_draw(serval_legs[f], 8, 0, 24, serval_keys);
+        canvas_draw(serval_body, 16, 0, 8 - walk_lift[f], serval_keys);
+        canvas_draw(serval_legs[f], 8 + walk_lift[f], 0, 24 - walk_lift[f], serval_keys);
         out = canvas_pack(out);
     }
 
@@ -609,6 +594,7 @@ static bool art_drawn;
 static u32 setting;
 static u32 ticks;
 static int serval_x;
+static int walk_distance;
 static bool facing_left;
 static bool dimmed; // B held: the screen dimmed, blending paused
 
@@ -635,6 +621,7 @@ static void enter(void) {
     setting = 0;
     ticks = 0;
     serval_x = 80;
+    walk_distance = 0;
     facing_left = false;
     dimmed = false;
     show_setting();
@@ -657,12 +644,15 @@ static void update(void) {
         text_print_centered(2, "");
     }
 
-    // The serval walks, a stride every 8 frames.
+    // The serval walks, one pose per two pixels.
     int step = button_down(BUTTON_RIGHT) ? 1 : button_down(BUTTON_LEFT) ? -1 : 0;
     if (step)
         facing_left = step < 0;
+    int old_x = serval_x;
     serval_x = int_clamp(serval_x + step, 16, SCREEN_W - 16);
-    u32 frame = step ? 1 + ((ticks >> 3) & 1) : 0;
+    bool moving = serval_x != old_x;
+    int frame = moving ? 1 + walk_distance / 2 : 0;
+    walk_distance = moving ? (walk_distance + 1) % (2 * WALK_FRAMES) : 0;
 
     // The waterfall falls 4 pixels every 4 frames.
     if ((ticks & 3) == 0)

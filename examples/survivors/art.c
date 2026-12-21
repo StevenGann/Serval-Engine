@@ -147,7 +147,7 @@ static u32 hash(u32 x, u32 y, u32 salt) {
 
 // --- Sprite tiles ----------------------------------------------------------------
 
-#define SERVAL_FRAMES 5 // standing, and the four strides of its gallop
+#define SERVAL_FRAMES (1 + GALLOP_FRAMES)
 
 // Where each sprite's tiles start in the buffer, in tiles.
 enum {
@@ -180,9 +180,8 @@ static u32 sprite_tiles[T_COUNT * 8] SERVAL_EWRAM_BSS;
 // Side view, facing right (SPRITE_FLIP_H faces it left), 32 x 32: a golden,
 // spotted coat, a small head under big ears (black behind, with the white
 // spot a serval's ears have), long legs, a short ringed tail, and its shadow
-// on the grass. Sixteen rows of head and body, then eight of legs: standing,
-// and the four strides of its gallop, in two of which the body is a pixel
-// lower.
+// on the grass. Sixteen rows of head and body, then the legs and a fixed shadow.
+// A gallop alternates between reaching out and gathering under the body.
 
 #define SERVAL_TOP 4 // the canvas row of the body's first
 static const char* const serval_body[16] = {
@@ -195,7 +194,15 @@ static const char* const serval_body[16] = {
     "...KOOOSODLOOOODOOSOODOLK.......", "...KSOODOLLLSSOOLDOOOLWK........",
     "...KSOSOOOLLLWWWWLLLOOSK........", "...KSSOOOKKKKKKKKKSOOSK.........",
 };
-static const char* const serval_legs[SERVAL_FRAMES][8] = {
+// Arch the back as the rear feet tuck under the chest. Keep the
+// head steady through the gather and the shadow on the ground.
+static const char* const gathered_back[8] = {
+    "........KKKKKKK...KSODOLLWWWK...", ".....KKKLLLLLLLKKKOOOLLOLLKK....",
+    "....KLLOODOOLLOOOLDOODOLWK......", "...KLOSDOOOODDOOLLOOLOLLWK......",
+    "...KOOOSODLOOOODOOSOODOLK.......", "...KSOODOLLLSSOOLDOOOLWK........",
+    "...KSOSOOOLWWWWWKLLLOOSK........", "...KSSOOOKKKKKKK.KSOOSK.........",
+};
+static const char* const serval_legs[SERVAL_FRAMES][9] = {
     {
         "..KKKSOOK.KSK....KSOOKSK........",
         ".KDKKSOOK.KSK....KSOKKSK........",
@@ -206,48 +213,47 @@ static const char* const serval_legs[SERVAL_FRAMES][8] = {
         ".....KKKK.KKK....KKKK.KKK.......",
         "...HHHHHHHHHHHHHHHHHHHHHH.......",
     },
-    {
-        "KKKSSOOKK........KKSOOKK........",
-        "DOKKSOOKK..........KSOOKKK......",
-        "KKSSKKSOK...........KKSOOKKK....",
-        "KSSK..KOOK...........KSKKOOOK...",
-        "KSK....KOOK...........KSK.KWWK..",
-        ".K......KWWK...........K...KKK..",
-        ".........KKK....................",
-        "....HHHHHHHHHHHHHHHHHHHHHH......",
-    },
-    {
-        "..KKKSOOK.........KSOOK.........",
-        ".KDKSOOK..........KSOOK.........",
-        ".KOKSOK...........KSKOOK........",
-        ".KDKSSK...........KSK.KOK.......",
-        "..KKKSSK...........KSKKOOK......",
-        "....KKSSK..........KK.KWWK......",
-        "......KKK..............KKK......",
-        ".....HHHHHHHHHHHHHHHHHHHH.......",
-    },
-    {
-        "..KKKKSOOK......KSOOK...........",
-        ".KDK..KSOOK....KSOOK............",
-        ".KOK...KSOOK..KSOOK.............",
-        "..K.....KSOOKKSOOK..............",
-        ".........KOOKKOOK...............",
-        ".........KWWKKWWK...............",
-        "..........KK..KK................",
-        ".......HHHHHHHHHHHH.............",
-    },
-    {
-        "KKKKSOOK..........KSOOKK........",
-        "DOKSOOK............KSOOOKK......",
-        "KKKSOOK.............KKSOOOK.....",
-        "..KSOK................KKOOK.....",
-        "..KOOK.................KWWK.....",
-        "..KWWK..................KK......",
-        "..KKK...........................",
-        "...HHHHHHHHHHHHHHHHHHHHH........",
-    },
-};
-static const u8 serval_drop[SERVAL_FRAMES] = {0, 0, 1, 0, 1}; // pixels lower
+    {"..KOKKKSOKK.....KSKSOKKK........", ".KKKKSOKKKK.....KKKKOSOKKKK.....",
+     ".KKDOKKK.........KKSKKKODOKK....", "KDKWWK............KKSK.KKSOKK...",
+     "KOKKKK.............KSKK.KKWWKK..", ".K.................KKSKK.KKKKK..",
+     "....................KKSKK.......", ".....................KKKK.......",
+     "...HHHHHHHHHHHHHHHHHHHHHH......."},
+    {"..KKKKKSOKK.....KSKSOKK.........", ".KKKSOKKKKK.....KKKKSOKK........",
+     "KKWWKKKKK........KSKKDOKK.......", "KKKKKKKKK........KKSKKSOKK......",
+     "KOK...............KSKKKSOKK.....", ".K................KKSKKKWWKK....",
+     "...................KKKKKKKKK....", "...HHHHHHHHHHHHHHHHHHHHHH.......",
+     "................................"},
+    {"..KOKKKSOKK.....KSKSOKK.........", "..KKKSOKKKK.....KKKKSOK.........",
+     ".KOKWWKKKSKKK....KSKDOKK........", ".KDKKKKKKKSSKKK.KKSKKSOK........",
+     ".KOK......KKKKK.KKKKKSOKK.......", ".K..................KKWWK.......",
+     ".....................KKKK.......", "...HHHHHHHHHHHHHHHHHHHHHH.......",
+     "................................"},
+    {"..KOK.KSOKKK....KSKSOKK.........", "..KDK.KSOKSKK..KKSKKSOK.........",
+     "..KOK.KDOKKSKKKKSKKKDOK.........", "..KDK.KKSOKKKKKSKK.KSOK.........",
+     ".KOK...KKWWKKKKKKKKKWWK.........", "..K.....KKKKKKKKKKKKKKK.........",
+     "................................", "................................",
+     "...HHHHHHHHHHHHHHHHHHHHHH......."},
+    {"..KOK.KSOKK....KKSKSOK..........", "..KDK.KKSOKK..KKSKKSOK..........",
+     "..KOK..KKDOKKKKSKKDOKK..........", "..KDK...KKSOKKKKKWWKK...........",
+     "..KOK....KKOWWKKKKKK............", "...K......KKKKKKKK..............",
+     "...........KKSKKK...............", "............KKKKK...............",
+     "...HHHHHHHHHHHHHHHHHHHHHH......."},
+    {"..KOK.KSOKK.....KKKSOK..........", "..KDK.KSOKK....KKKSOKK..........",
+     "..KOK.KKDOK.KKKKWWKKK...........", "..KDK..KSOKKKKKKKKKK............",
+     ".KOK...KKOSOKK..................", "..K......KKWWKKK................",
+     "..........KKKKKK................", "...HHHHHHHHHHHHHHHHHHHHHH.......",
+     "................................"},
+    {"..KOK.KSOKK.....KSKSOKK.........", "..KDK.KSOKK.....KKKKSOK.........",
+     ".KOK..KDOK......KKKWWKK.........", ".KDK..KSOKK.....KKKKKKKK........",
+     "KOK...KKSOKK........KKKK........", ".K.....KKWWKK...................",
+     "........KKKKK...................", "...HHHHHHHHHHHHHHHHHHHHHH.......",
+     "................................"},
+    {"..KOKKKSOKK.....KSKSOKKK........", ".KDKKKSOKKK.....KKKKOSOKK.......",
+     ".KOKKDOKK.........KKKKDOKK......", "KDK.KSOKK............KKSOK......",
+     "KOK.KKWWKK............KWWKK.....", ".K...KKKKK............KKKKK.....",
+     "................................", "................................",
+     "...HHHHHHHHHHHHHHHHHHHHHH......."}};
+static const u8 serval_lift[SERVAL_FRAMES] = {0, 1, 0, 0, 1, 1, 0, 0, 1};
 
 // --- The foes --------------------------------------------------------------------
 //
@@ -647,8 +653,12 @@ static void build_sprites(void) {
     u32* out = TILES(T_SERVAL);
     for (int f = 0; f < SERVAL_FRAMES; f++) {
         canvas_begin(32, 32);
-        draw(serval_body, 16, 0, SERVAL_TOP + serval_drop[f], serval_keys);
-        draw(serval_legs[f], 8, 0, SERVAL_TOP + serval_drop[f] + 16, serval_keys);
+        int top = SERVAL_TOP - serval_lift[f];
+        bool gathered = f == 4 || f == 5;
+        int reach = f == 1 || f == 2 || f == 8;
+        draw(serval_body, 8, reach, top, serval_keys);
+        draw(gathered ? gathered_back : serval_body + 8, 8, 0, top + 8, serval_keys);
+        draw(serval_legs[f], 8 + serval_lift[f], 0, top + 16, serval_keys);
         out = canvas_pack(out);
     }
     for (int k = 0; k < PROWL_FOES; k++) // T_MOUSE to T_SCORPION, in the kinds' order
