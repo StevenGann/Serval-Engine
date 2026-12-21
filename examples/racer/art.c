@@ -40,7 +40,7 @@
 
 // --- The tiles --------------------------------------------------------------------
 
-// Room for the pictures' tiles (they take 145, the blank one included).
+// Room for the road, skyline and blank tile.
 #define BG_TILE_MAX 256
 
 static u32 bg_tiles[BG_TILE_MAX * 8] SERVAL_EWRAM_BSS;
@@ -251,6 +251,13 @@ static int sky_pixel(int x, int y) {
     if (d2 <= (SUN_R - 2) * (SUN_R - 2))
         return SKY_SUN;
     if (d2 <= SUN_R * SUN_R)
+        return SKY_SUN_RIM;
+    // A broken halo and two thin banks of haze catch the last sunlight.
+    if (d2 < (SUN_R + 3) * (SUN_R + 3) && ((sx + sy) & 1))
+        return SKY_SUN_RIM;
+    int distance = int_abs(sx);
+    if ((sy == 3 && distance < 28) || (sy == 4 && distance < 20) ||
+        (sy == 8 && distance < 38 && distance > 16))
         return SKY_SUN_RIM;
     // The bands, each about seven lines; in a band's last quarter the next
     // colour is mixed in on a checkerboard, in the quarter before on one

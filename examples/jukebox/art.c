@@ -340,6 +340,15 @@ static void paint_deck(void) {
     int cx2 = 2 * RECORD_X - 1, cy2 = 2 * RECORD_Y - 1;
     paint_disc(cx2, cy2, 4 * 33 * 33, C_PLATTER_RIM);
     paint_disc(cx2, cy2, 4 * 32 * 32, C_PLATTER);
+    // Two banks of recessed speaker slots, each with a lit bottom lip.
+    for (int i = 0; i < 5; i++) {
+        int y = PANEL_TOP + 5 + i * 3;
+        fill(DECK_LEFT + 4, y, DECK_LEFT + 17 - i * 2, y, C_SHADOW);
+        fill(DECK_LEFT + 4, y + 1, DECK_LEFT + 17 - i * 2, y + 1, C_LIGHT);
+        y = PANEL_FOOT - 5 - i * 3;
+        fill(DECK_RIGHT - 17 + i * 2, y, DECK_RIGHT - 4, y, C_SHADOW);
+        fill(DECK_RIGHT - 17 + i * 2, y + 1, DECK_RIGHT - 4, y + 1, C_LIGHT);
+    }
     paint_text("33 RPM", 22, 100, C_TRIM);
 }
 
@@ -631,6 +640,8 @@ static u32* build_record(u32* out) {
                 c = 0;
             else if (r == 30)
                 c = 5; // the rim
+            else if (r == 28 && ((int_abs(dx) + 2 * int_abs(dy)) & 7) < 3)
+                c = 5; // silver flecks around the spinning record
             else if (r >= 12)
                 c = r == 17 || r == 24 ? 4 : r % 2 ? 3 : 2; // grooves, track gaps
             else if (r <= 1)

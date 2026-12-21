@@ -80,7 +80,7 @@ static const Color den_colors[15] = {
     COLOR_RGB(34, 22, 20),   COLOR_RGB(78, 56, 48),    COLOR_RGB(112, 82, 66),
     COLOR_RGB(146, 110, 86), COLOR_RGB(184, 148, 116), COLOR_RGB(120, 84, 56),
     COLOR_RGB(156, 116, 78), COLOR_RGB(190, 150, 104), COLOR_RGB(132, 98, 44),
-    COLOR_RGB(186, 148, 70), COLOR_RGB(226, 196, 112), COLOR_RGB(58, 38, 28),
+    COLOR_RGB(210, 147, 62), COLOR_RGB(255, 222, 133), COLOR_RGB(58, 38, 28),
     COLOR_RGB(98, 70, 46),   COLOR_RGB(56, 38, 32),    COLOR_RGB(214, 178, 128),
 };
 
@@ -167,8 +167,8 @@ static void sky_palette(int tod, Color* out) {
 static const Color den_tint[TOD_COUNT] = {COLOR_RGB(200, 120, 120), 0, COLOR_RGB(200, 96, 60),
                                           COLOR_RGB(20, 28, 70)};
 static const u8 den_tint_amount[TOD_COUNT] = {40, 0, 56, 110};
-#define LIGHTS_OFF_TINT COLOR_RGB(6, 8, 26)
-#define LIGHTS_OFF_AMOUNT 160
+#define LIGHTS_OFF_TINT COLOR_RGB(8, 15, 38)
+#define LIGHTS_OFF_AMOUNT 132
 
 // A colour as the den's light shows it. Sprites (`sprite`) are dimmed a
 // little less than the rock, so that the serval stays visible in the dark.

@@ -131,8 +131,8 @@ enum { C_PANEL = 1, C_PANEL_LIT, C_TRACK, C_TICK, C_EDGE, C_METER, C_METER_LIT }
 static const u16 scene_palettes[2][16] = {
     [PAL_SCENE] = {0, COLOR_RGB(14, 12, 36), COLOR_RGB(22, 18, 52), COLOR_RGB(34, 26, 70),
                    COLOR_RGB(50, 34, 88), COLOR_RGB(72, 46, 106), STAR_BRIGHT, STAR_DIM,
-                   COLOR_RGB(255, 244, 214), COLOR_RGB(214, 196, 168), COLOR_RGB(40, 30, 78),
-                   COLOR_RGB(24, 24, 54), COLOR_RGB(18, 44, 46), COLOR_RGB(30, 74, 60),
+                   COLOR_RGB(255, 244, 214), COLOR_RGB(214, 196, 168), COLOR_RGB(64, 51, 108),
+                   COLOR_RGB(19, 26, 58), COLOR_RGB(18, 44, 46), COLOR_RGB(30, 74, 60),
                    COLOR_RGB(64, 124, 80), COLOR_RGB(236, 140, 176)},
     [PAL_HUD] = {0, COLOR_RGB(12, 10, 28), COLOR_RGB(22, 18, 46), COLOR_RGB(8, 6, 20),
                  COLOR_RGB(44, 38, 84), COLOR_RGB(120, 104, 200), COLOR_RGB(30, 96, 100),
@@ -273,6 +273,18 @@ static void draw_land(void) {
             plot(x, y, C_FAR_HILLS);
         for (int y = near; y < grass; y++)
             plot(x, y, C_NEAR_HILLS);
+        // Staggered firs on the near ridge. Keep these in the baked scenery
+        // so the benchmark still draws just the bunnies each frame.
+        int grove = x / 13;
+        int offset = int_abs(x % 13 - 6);
+        int crown = near - 8 - (int)(hash((u32)grove, 4) % 13);
+        if (grove % 5 != 2) {
+            for (int y = crown; y < near; y++) {
+                int h = y - crown;
+                if (offset <= (h + 2 * (h % 5)) / 5)
+                    plot(x, y, C_NEAR_HILLS);
+            }
+        }
         // The tips of the grass, and a flower on some of the taller tufts.
         bool flower = grass < GROUND - 1 && hash((u32)x, 7) % 5 == 0;
         plot(x, grass, flower ? C_FLOWER : C_GRASS_LIT);

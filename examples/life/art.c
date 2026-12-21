@@ -245,9 +245,17 @@ static void build_logo(void) {
                     width = col + 1;
                 u32 shade = 1 + (u32)((row * 7 + col * 3 + f * 5) * 2654435761u >> 29) % 6;
                 int x0 = col * 6, y0 = row * 6;
-                for (int y = 0; y < 5; y++)
-                    for (int x = 0; x < 5; x++)
-                        pixel(tiles, 32, x0 + x, y0 + y, (x + y < 2) ? 7 : shade);
+                // Faceted cells with a bright upper edge and a recessed corner.
+                for (int y = 0; y < 5; y++) {
+                    for (int x = 0; x < 5; x++) {
+                        u32 color = shade;
+                        if (x + y < 2 || (y == 0 && x < 4))
+                            color = 7;
+                        else if (x + y >= 7)
+                            color = 8;
+                        pixel(tiles, 32, x0 + x, y0 + y, color);
+                    }
+                }
                 for (int i = 1; i <= 5; i++) {
                     pixel(tiles, 32, x0 + 5, y0 + i, 8);
                     pixel(tiles, 32, x0 + i, y0 + 5, 8);

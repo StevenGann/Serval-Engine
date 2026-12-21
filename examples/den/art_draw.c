@@ -480,6 +480,17 @@ static void paint_nest(void) {
             if (ex * ex + ey * ey <= NEST_RX * NEST_RX * NEST_RY * NEST_RY)
                 put_den(x, y, D_HOLLOW);
         }
+    // A band of braided straw behind the loose tufts. The alternating
+    // light and dark strands follow the lower half of the ellipse.
+    for (int x = -NEST_RX; x <= NEST_RX; x++) {
+        int y = NEST_RY;
+        while (x * x * NEST_RY * NEST_RY + y * y * NEST_RX * NEST_RX >
+               NEST_RX * NEST_RX * NEST_RY * NEST_RY)
+            y--;
+        put_den(cx + x, cy + y + 1, D_STRAW_DARK);
+        put_den(cx + x, cy + y, (x & 2) ? D_STRAW : D_STRAW_LIGHT);
+        put_den(cx + x, cy - y, D_STRAW_DARK);
+    }
     // loose grass lining the hollow
     for (int i = 0; i < 40; i++) {
         u32 h = hash((u32)i, 505);
@@ -505,6 +516,13 @@ static void paint_nest(void) {
                   : s < -8 ? ((h >> 20) % 2 ? D_STRAW_DARK : D_STRAW)
                            : ((h >> 20) % 3 == 0 ? D_STRAW_DARK : D_STRAW);
         stroke(x - len / 2, y + slant / 2, x + len / 2, y - slant / 2, col);
+    }
+    // A few long seed heads poking out of the weave.
+    for (int side = -1; side <= 1; side += 2) {
+        int x = cx + side * (NEST_RX - 6);
+        stroke(x, cy + 4, x + side * 10, cy - 3, D_STRAW);
+        stroke(x + side * 9, cy - 2, x + side * 13, cy - 4, D_STRAW_LIGHT);
+        stroke(x, cy + 4, x + side * 12, cy + 2, D_STRAW_DARK);
     }
     // shadow under the front of the nest
     for (int x = cx - NEST_RX + 6; x <= cx + NEST_RX - 6; x++)

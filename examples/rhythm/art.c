@@ -426,6 +426,10 @@ static int runway_pixel(int x, int y) {
         return F_RAIL;
     if (i == 1 || i == 2 * LANE_W - 2 || i == LANE_W - 1 || i == LANE_W)
         return F_GLOW;
+    // Pairs of short ticks mark the lane edges without crossing a note.
+    int inset = i % LANE_W;
+    if ((y & 15) == 8 && (inset < 5 || inset >= LANE_W - 5))
+        return F_GLOW;
     bool near =
         y >= BEAM_TO ||
         (y >= BEAM_FROM && bayer4[y & 3][x & 3] < (y - BEAM_FROM) * 16 / (BEAM_TO - BEAM_FROM));

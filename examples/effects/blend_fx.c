@@ -212,16 +212,16 @@ static const u16 bg_palettes[BANK_COUNT][16] = {
     // W star, D dim star, M moon, S moon shade, C crater, H hills, R hilltops,
     // P pines, F far hills
     [BANK_SKY] = {0, COLOR_RGB(250, 250, 220), COLOR_RGB(120, 130, 190), COLOR_RGB(240, 236, 200),
-                  COLOR_RGB(196, 188, 150), COLOR_RGB(170, 160, 128), COLOR_RGB(28, 26, 64),
-                  COLOR_RGB(52, 48, 104), COLOR_RGB(16, 16, 40), COLOR_RGB(36, 38, 82)},
+                  COLOR_RGB(180, 189, 195), COLOR_RGB(134, 146, 174), COLOR_RGB(28, 26, 64),
+                  COLOR_RGB(73, 84, 146), COLOR_RGB(16, 16, 40), COLOR_RGB(36, 38, 82)},
     // B brick, L lit brick, M mortar, X dark brick, T capstone, U lit capstone
-    [BANK_WALL] = {0, COLOR_RGB(156, 62, 50), COLOR_RGB(196, 96, 72), COLOR_RGB(64, 40, 52),
+    [BANK_WALL] = {0, COLOR_RGB(162, 70, 54), COLOR_RGB(220, 118, 79), COLOR_RGB(64, 40, 52),
                    COLOR_RGB(112, 40, 40), COLOR_RGB(116, 116, 140), COLOR_RGB(168, 168, 190)},
     // G grass, L lit grass, S soil, D dark soil, P pebble
     [BANK_GRASS] = {0, COLOR_RGB(52, 140, 60), COLOR_RGB(110, 200, 80), COLOR_RGB(100, 68, 40),
                     COLOR_RGB(68, 44, 30), COLOR_RGB(150, 128, 96)},
     // D deep, M water, L light, F foam
-    [BANK_WATER] = {0, COLOR_RGB(20, 56, 150), COLOR_RGB(40, 110, 210), COLOR_RGB(110, 180, 245),
+    [BANK_WATER] = {0, COLOR_RGB(19, 54, 136), COLOR_RGB(27, 124, 204), COLOR_RGB(91, 210, 247),
                     COLOR_RGB(225, 245, 255)},
 };
 static const char sky_keys[] = ".WDMSCHRPF";
@@ -331,8 +331,11 @@ static u32 moon_pixel(int x, int y) {
     static const s8 craters[3][3] = {{-8, -6, 4}, {6, 8, 3}, {-2, 12, 2}}; // x, y, radius
     for (u32 k = 0; k < 3; k++) {
         int cx = dx - 2 * craters[k][0], cy = dy - 2 * craters[k][1], r = 2 * craters[k][2];
-        if (cx * cx + cy * cy < r * r)
-            return 5;
+        int d = cx * cx + cy * cy;
+        if (d < r * r)
+            return cx + cy < -r / 2 ? 5 : 4;
+        if (d < (r + 2) * (r + 2) && cx + cy > 0)
+            return 3;
     }
     int lx = dx + 10, ly = dy + 6; // the lit part: a disc offset to the upper left
     return lx * lx + ly * ly < 30 * 30 ? 3 : 4;
@@ -405,7 +408,14 @@ static void draw_backgrounds(void) {
             for (int y = 0; y < 16; y++) {
                 for (int x = 0; x < 16; x++) {
                     int bx = (x + ((y >> 2) & 1) * 4) & 7, by = y & 3;
-                    canvas_plot(x, y, by == 3 || bx == 7 ? 3 : by == 0 ? 2 : (x + y) % 5 ? 1 : 4);
+                    int color = 1;
+                    if (by == 3 || bx == 7)
+                        color = 3; // mortar
+                    else if (bx == 6 || (by == 2 && bx >= 4))
+                        color = 4; // recessed right edge
+                    else if (by == 0 || (bx == 0 && by == 1))
+                        color = 2;
+                    canvas_plot(x, y, color);
                 }
             }
             if (mt == MT_WALL_TOP) {

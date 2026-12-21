@@ -99,7 +99,7 @@ enum {
 
 static const Color square_colors[SQUARE_COLORS] = {
     COLOR_RGB(236, 206, 156), COLOR_RGB(222, 188, 138), COLOR_RGB(246, 222, 180),
-    COLOR_RGB(170, 110, 64),  COLOR_RGB(150, 94, 52),   COLOR_RGB(184, 124, 76),
+    COLOR_RGB(148, 83, 55),   COLOR_RGB(132, 70, 46),   COLOR_RGB(165, 98, 65),
     COLOR_RGB(208, 156, 102), COLOR_RGB(118, 72, 40),
 };
 
@@ -222,6 +222,11 @@ static int frame_pixel(int x, int y) {
         return T_OUTLINE;
     if (d == 1)
         return side == 0 || side == 2 ? T_WALNUT_LIGHT : T_WALNUT_DARK;
+    // A small brass lozenge inset at each mitre.
+    int u = int_min(left, right), v = int_min(top, bottom);
+    int inset = int_abs(u - 4) + int_abs(v - 4);
+    if (inset <= 2)
+        return inset == 0 ? T_OUTLINE : T_BRASS;
     if (d == 7)
         return T_BRASS;
     int grain = side < 2 ? wood(y, d, side * 11 + 5) : wood(x, d, side * 11 + 2);
@@ -239,6 +244,9 @@ static int panel_pixel(int x, int y) {
     // behind the game's name.
     int sy = y;
     if (x >= PANEL_MX + 4 && x < PANEL_MX + 4 + 76) {
+        if ((x < PANEL_MX + 9 || x >= PANEL_MX + 75) &&
+            (sy == 28 || sy == 52 || sy == 76 || sy == 132))
+            return T_BRASS;
         if (sy == 27 || sy == 51 || sy == 75 || sy == 131)
             return T_OUTLINE;
         if (sy == 28 || sy == 52 || sy == 76 || sy == 132)

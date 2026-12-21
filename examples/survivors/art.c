@@ -846,10 +846,10 @@ enum {
     UI_LOGO_SHADOW = UI_LOGO_TOP + 4
 };
 static const u16 bg_palettes[BANK_COUNT][16] = {
-    [BANK_GRASS] = {0, COLOR_RGB(18, 44, 46), COLOR_RGB(24, 55, 52), COLOR_RGB(13, 34, 41),
-                    COLOR_RGB(36, 78, 62), COLOR_RGB(52, 100, 70), COLOR_RGB(64, 70, 96),
+    [BANK_GRASS] = {0, COLOR_RGB(15, 39, 49), COLOR_RGB(23, 56, 58), COLOR_RGB(13, 34, 41),
+                    COLOR_RGB(31, 83, 74), COLOR_RGB(61, 115, 88), COLOR_RGB(64, 70, 96),
                     COLOR_RGB(100, 108, 136), 0, 0, COLOR_RGB(150, 160, 190),
-                    COLOR_RGB(130, 90, 180), COLOR_RGB(160, 150, 90)},
+                    COLOR_RGB(154, 105, 193), COLOR_RGB(160, 150, 90)},
     [BANK_UI] = {0, COLOR_RGB(10, 10, 30), COLOR_RGB(30, 34, 70), COLOR_RGB(70, 200, 250),
                  COLOR_RGB(190, 240, 255), COLOR_RGB(12, 14, 40), COLOR_RGB(90, 100, 170),
                  COLOR_RGB(170, 180, 240), COLOR_RGB(40, 16, 30), COLOR_RGB(255, 240, 160),
@@ -876,20 +876,20 @@ static const char* const reeds_art[] = {
     "..5...5....", "..5.5.4..5.", ".54.4.45.4.", ".44.45.4.45", "..4.44.4.4.", "..3.33.3.3.",
 };
 static const char* const flowers_art[] = {
-    "..b.......", ".bab...b..", "..b...bab.", "..4....b..",
-    "..4.b..4..", "...bab.4..", "....b.....", "....4.....",
+    "..b.......", ".bcb...b..", "..b...bcb.", "..4....b..",
+    ".54.b..45.", "..4bcb54..", "...4b44...", "....4.....",
 };
 static const char* const daisies_art[] = {
-    ".a.....a..", "aca...aca.", ".a..a..a..", ".4.aca.4..", "....a.....", "....4.....",
+    ".a.....a..", "aca...aca.", ".a..a..a..", ".45aca54..", "..4.a.4...", "...545....",
 };
 static const char* const stone_art[] = {
-    "...6666...", "..677776..", ".67777666.", ".66776666.", "..666666..", "...3333...",
+    "...6666...", "..677776..", ".67776663.", ".67666663.", "..6666333.", "...33333..",
 };
 static const char* const pebbles_art[] = {
     ".66.......", "6776...66.", ".66...6776", "...66..66.", "..6776....", "...66.....",
 };
 static const char* const bone_art[] = {
-    "aa.....aa", "aaaaaaaaa", ".aaaaaaa.", "aaaaaaaaa", "aa.....aa",
+    "aa.....aa", "aaaaaaaaa", ".6666666.", "aa.....aa", "66.....66",
 };
 #define ROWS(art) art, sizeof art / sizeof art[0]
 static const struct {

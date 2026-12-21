@@ -91,9 +91,9 @@ void game_frame(u32 ticks);
 
 // --- The numbers (hud.c) ------------------------------------------------------
 
-// After surface_begin(): loads the digits.
+// After surface_begin(): loads the instruments.
 void hud_load(void);
-// Draws `value` (0-999) with its last digit ending at screen column x.
-void hud_number(int x, int y, u32 value);
+// Altitude in map height units, speed in cells per second.
+void hud_draw(u32 fps, u32 altitude, u32 speed, bool autopilot);
 
 #endif // VOXEL_H

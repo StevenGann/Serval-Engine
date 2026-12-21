@@ -39,7 +39,7 @@
 //     reads half the cells for the same picture; a table worked out once a
 //     picture that makes a place one read, one multiply-add and a compare;
 //     spans stored a word at a time, or as one to three bytes
-//   - Numbers without a text layer: ten digits in a sprite (hud.c)
+//   - Flight instruments without a text layer: digits and labels in sprites (hud.c)
 //
 // What to expect when booting the ROM:
 //   - The Serval Engine splash, then the landscape fades in, seen from the
@@ -53,11 +53,13 @@
 //     over hills and mountains and sinking again over the lakes, for as long
 //     as nothing is pressed. The world repeats every 1,024 cells, so it
 //     never ends.
-//   - Two numbers in white at the top: on the left what the last picture
+//   - CPU and FPS at the top: on the left what the last picture
 //     cost, in percent of a sixtieth of a second (about 180 on FAST, 280 on
 //     NORMAL, 350 on FINE); on the right the pictures a second (30, 20 or
 //     15; the scenery moves it a little). In a web build the left number
 //     is small and the right one 60: a browser is not a GBA.
+//   - Along the bottom, ALT shows height above map zero, AUTO or MAN shows
+//     who is flying, and SPD shows speed in map cells per second.
 //   - LEFT, RIGHT: turn, easing in and out. UP: nose down, the eye sinks
 //     and the horizon rises on the screen. DOWN: nose up, it climbs.
 //     Released, it levels off. The eye can't fly into the ground: the land

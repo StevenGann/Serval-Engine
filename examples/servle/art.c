@@ -298,8 +298,13 @@ static void face(int x0, int y0, int h) {
         box_row(x0, y0, TILE_SIZE, 1, C_LIGHT);
         box_row(x0, y0, TILE_SIZE, h - 2, C_SHADE);
     }
-    if (h >= 10)
+    if (h >= 10) {
         box_row(x0, y0, TILE_SIZE, h - 3, C_SHADE);
+        for (int y = 2; y < h - 3; y++) {
+            put(x0 + 1, y0 + y, C_LIGHT);
+            put(x0 + TILE_SIZE - 2, y0 + y, C_SHADE);
+        }
+    }
 }
 
 // The tile flattened to `h` rows about its middle, without its letter.
@@ -626,7 +631,7 @@ static void build_sprites(void) {
 // gradient, a color per line (backdrop_colors, below).
 
 enum { BG_FAR = 1, BG_NEAR }; // their colors in background palette 0
-static const u16 spot_colors[16] = {0, COLOR_RGB(68, 38, 104), COLOR_RGB(82, 46, 116)};
+static const u16 spot_colors[16] = {0, COLOR_RGB(56, 36, 93), COLOR_RGB(72, 41, 108)};
 
 // A spot: an oval of radii (rx, ry) about (x, y), in pixels.
 typedef struct {
@@ -679,7 +684,9 @@ static void build_spots(const Spot* spots, int count, int w, int h, int color, i
             int dy = wrapped(y, s->y, ph);
             for (int x = 0; x < pw; x++) {
                 int dx = wrapped(x, s->x, pw);
-                if (dx * dx * ry2 + dy * dy * rx2 <= 4 * rx2 * ry2)
+                // Break the larger spots into open rosettes.
+                int d = dx * dx * ry2 + dy * dy * rx2;
+                if (d <= 4 * rx2 * ry2 && (s->rx < 6 || d >= rx2 * ry2 || (dx > 0 && dy < 0)))
                     put(x, y, color);
             }
         }

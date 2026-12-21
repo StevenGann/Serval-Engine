@@ -424,9 +424,9 @@ static const struct {
     u8 y, r, g, b;
 } dusk_stops[] = {
     {0, 8, 6, 28},      {8, 18, 14, 52},     {16, 54, 30, 96},
-    {24, 140, 70, 128}, {31, 196, 104, 140}, // the sky, down to the horizon behind the treeline
-    {32, 92, 64, 124},  {48, 66, 48, 112},   {88, 46, 38, 100},
-    {128, 32, 28, 82},  {159, 20, 18, 56}, // the meadow
+    {24, 180, 78, 133}, {31, 252, 154, 122}, // the sky, down to the horizon behind the treeline
+    {32, 92, 64, 124},  {48, 66, 56, 124},   {88, 29, 48, 94},
+    {128, 14, 35, 70},  {159, 10, 18, 44}, // the meadow
 };
 
 Color dusk_lines[SCREEN_H] SERVAL_EWRAM_BSS;
@@ -461,7 +461,7 @@ static const u16 meadow_colors[16] = {
     COLOR_RGB(200, 116, 152),
     COLOR_RGB(62, 38, 100),
     COLOR_RGB(14, 10, 30),
-    COLOR_RGB(102, 92, 170),
+    COLOR_RGB(88, 148, 173),
     COLOR_RGB(30, 24, 66),
     COLOR_RGB(228, 218, 248),
     COLOR_RGB(220, 132, 180),
@@ -587,12 +587,12 @@ static Metatile metatiles[MT_COUNT] SERVAL_EWRAM_BSS;
 static const char* const meadow_map[MAP_H] = {
     " * +  *M  +()  ", // the sky (the HUD's top line is over it)
     "ABCABCABCAB[]CA", // the treeline
-    "  v  b v   v bv", // the far meadow: small plants
-    " v  f  b  v  p ", //
+    " vv  b v  vv bv", // the far meadow: small plants
+    "bv  ft b  v bp ", //
     " b  t   b  f t ", //
     " t     p  b  r ", //
-    "   b  s  t   b ", //
-    "  T  f    b  T ", //
+    " t b  s  tf  b ", //
+    " bTf f   rb  Tp", //
     "Tb    r s p   b", // the near meadow: big plants
     "               ", // behind the tall grass
 };

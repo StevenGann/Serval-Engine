@@ -360,8 +360,8 @@ static void build_sprites(void) {
 enum { C_DOT = 1, C_LINE, C_RAIL, C_RAIL_LIGHT, C_HUD, C_GOAL_PLAYER, C_GOAL_CPU, C_NET };
 static const u16 court_colors[16] = {
     0,
-    COLOR_RGB(26, 30, 64),    // C_DOT: the floor's grid
-    COLOR_RGB(40, 48, 100),   // C_LINE: the center circle
+    COLOR_RGB(32, 49, 80),    // C_DOT: the floor's grid
+    COLOR_RGB(46, 69, 114),   // C_LINE: the center circle
     COLOR_RGB(52, 62, 124),   // C_RAIL
     COLOR_RGB(120, 140, 210), // C_RAIL_LIGHT
     COLOR_RGB(6, 6, 16),      // C_HUD: the band behind the score line
@@ -414,6 +414,24 @@ static void draw_court(void) {
         put(1, y, C_GOAL_PLAYER);
         put(SCREEN_W - 2, y, C_GOAL_CPU);
         put(SCREEN_W - 1, y, C_GOAL_CPU);
+    }
+    // Mirror the two goal arcs and their colored distance marks.
+    for (int y = top + 1; y < SCREEN_H - 2; y++) {
+        int dy = y - mid_y;
+        for (int x = 3; x <= 34; x++) {
+            int r2 = x * x + dy * dy;
+            if (33 * 33 <= r2 && r2 < 34 * 34) {
+                put(x, y, C_LINE);
+                put(SCREEN_W - 1 - x, y, C_LINE);
+            }
+        }
+        if (dy % 8 == 0) {
+            int length = dy % 32 == 0 ? 7 : 4;
+            for (int x = 2; x < length; x++) {
+                put(x, y, C_GOAL_PLAYER);
+                put(SCREEN_W - 1 - x, y, C_GOAL_CPU);
+            }
+        }
     }
     // The center circle, radius 24, then the net: 2 pixels wide, dashed.
     for (int y = top; y < SCREEN_H - 2; y++) {

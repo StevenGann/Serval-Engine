@@ -10,7 +10,7 @@
 
 #include "art_internal.h"
 
-#define ART_BG_TILES 953  // 30496 bytes
+#define ART_BG_TILES 954  // 30528 bytes
 #define ART_OBJ_TILES 927 // 29664 bytes
 
 extern const u32 art_bg_tiles[ART_BG_TILES * 8];

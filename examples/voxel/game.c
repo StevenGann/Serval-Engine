@@ -140,8 +140,5 @@ void game_frame(u32 ticks) {
     view_draw(&eye, surface_pixels());
     surface_flip();
 
-    // Top left: what the last picture cost, in percent of a sixtieth of a
-    // second. Top right: pictures a second.
-    hud_number(28, 4, frame_cpu_permille() / 10);
-    hud_number(236, 4, fps);
+    hud_draw(fps, (u32)eye.height >> 4, ((u32)speed * 60) >> PLACE_SHIFT, autopilot);
 }

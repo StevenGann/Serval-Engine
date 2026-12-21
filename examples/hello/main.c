@@ -80,7 +80,7 @@ static const u32 shadow_tiles[] = {
 // 8x8, one tile per frame: a grass tuft and three flowers.
 static const u32 decor_tiles[] = {
     0x00000000, 0x00000000, 0x00000000, 0x0000B000, 0x0B0AB0B0, 0x0ABABAB0, 0xAABABABA, 0x0AAAAAA0,
-    0x00055000, 0x005CC500, 0x005CC500, 0x00055000, 0x0B0B0000, 0x00BB0B00, 0x00ABB000, 0x000A0000,
+    0x00055000, 0x00555500, 0x055CC550, 0x00555500, 0x0B0550B0, 0x00BBAB00, 0x00AAB000, 0x0AAAAA00,
     0x00000000, 0x000DD000, 0x00DCCD00, 0x00DCCD00, 0x00BDD000, 0x000B0B00, 0x000BAB00, 0x0000A000,
     0x00000000, 0x00000000, 0x00E00E00, 0xECE0ECE0, 0x00EB0E00, 0x000B0B00, 0x000BB000, 0x0000A000,
 };
@@ -104,9 +104,9 @@ static const u16 meadow_palette[16] = {
     COLOR_RGB(244, 158, 150), // 6 pink
     COLOR_RGB(214, 92, 112),  // 7 nose
     COLOR_RGB(28, 22, 30),    // 8 eyes
-    COLOR_RGB(74, 136, 58),   // 9 shadow
-    COLOR_RGB(62, 128, 52),   // 10 dark grass
-    COLOR_RGB(150, 206, 96),  // 11 light grass
+    COLOR_RGB(44, 118, 85),   // 9 shadow
+    COLOR_RGB(30, 120, 81),   // 10 dark grass
+    COLOR_RGB(166, 225, 101), // 11 light grass
     COLOR_RGB(255, 212, 64),  // 12 flower center
     COLOR_RGB(246, 120, 160), // 13 pink petals
     COLOR_RGB(130, 160, 252), // 14 blue petals
@@ -148,6 +148,22 @@ static const struct {
     {204, 124, DECOR_GRASS},
     {224, 98, DECOR_GRASS},
     {186, 122, DECOR_DAISY},
+    // Little banks of clover framing the open walking space.
+    {4, 30, DECOR_GRASS},
+    {31, 41, DECOR_DAISY},
+    {39, 36, DECOR_GRASS},
+    {18, 52, DECOR_GRASS},
+    {8, 48, DECOR_ROSE},
+    {188, 110, DECOR_GRASS},
+    {214, 128, DECOR_ROSE},
+    {224, 124, DECOR_GRASS},
+    {200, 132, DECOR_BLUEBELL},
+    {18, 112, DECOR_GRASS},
+    {26, 110, DECOR_DAISY},
+    {32, 106, DECOR_GRASS},
+    {182, 30, DECOR_GRASS},
+    {176, 36, DECOR_ROSE},
+    {160, 38, DECOR_GRASS},
     // Single plants scattered between (none on the text's rows).
     {62, 54, DECOR_GRASS},
     {96, 30, DECOR_DAISY},
@@ -180,9 +196,9 @@ int main(void) {
     serval_init();
     sprite_table_set(sprite_table, SPRITE_COUNT);
     sprite_group_load(&hello_group);
-    screen_set_backdrop(COLOR_RGB(106, 176, 78));
+    screen_set_backdrop(COLOR_RGB(76, 168, 105));
 
-    text_set_color(COLOR_RGB(255, 250, 236), COLOR_RGB(40, 92, 36));
+    text_set_color(COLOR_RGB(255, 250, 236), COLOR_RGB(15, 63, 62));
     text_set_shadow(true);
     text_print_centered(1, "HELLO!");
     text_print_centered(18, "D-PAD: WALK   A: RUN");

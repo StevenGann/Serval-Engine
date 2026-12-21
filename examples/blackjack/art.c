@@ -630,10 +630,11 @@ static void build_chips(void) {
                 bool stripe = int_abs(X) <= 2 || int_abs(X) >= 11;
                 if (on_top)
                     put(x, y,
-                        top <= 225 * 64 * 2 / 5 ? light
-                        : top <= 225 * 64 / 2   ? base
-                        : stripe                ? 2
-                                                : base);
+                        top <= 225 * 64 / 12      ? base
+                        : top <= 225 * 64 * 2 / 5 ? light
+                        : top <= 225 * 64 / 2     ? base
+                        : stripe                  ? 2
+                                                  : base);
                 else if (on_side)
                     put(x, y, stripe ? 3 : dark);
             }
@@ -1101,6 +1102,10 @@ static int swirl_color(int x, int y) {
     // Stripes along the contours of a + b, dithered into 5 shades.
     int t = SIN((a + b) * 128);
     int value = (t + 256) * 4 / 2 + (((bayer[y & 3][x & 3] * 16 - 120) * 205) >> 8);
+    // A repeating diamond jacquard picked out one shade lighter in the felt.
+    int dx = int_abs((x & 31) - 16), dy = int_abs((y & 31) - 16);
+    if (dx + dy == 16 || 3 * dx + 2 * dy <= 8)
+        value += 256;
     return int_clamp((value + 128) >> 8, 0, 4) + 1;
 }
 
