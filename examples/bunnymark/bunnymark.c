@@ -14,27 +14,27 @@ enum { SPR_BUNNY_WHITE, SPR_BUNNY_GOLD, SPR_BUNNY_BLUE, SPR_BUNNY_GREEN, SPRITE_
 // 8x8 tiles (top-left, top-right, bottom-left, bottom-right). Generated from
 // this art:
 //
-//   ........KK.KK...    . transparent (color 0)
-//   .......KSKKHPK..    K outline     (color 1)
-//   .......KSKKHPK..    H fur, lit    (color 2)
-//   .......KSKKHPK..    F fur         (color 3)
-//   ........KSKHPK..    S fur, shaded (color 4)
-//   ........KKHHK...    P inner ear   (color 5)
-//   .......KHHHHHK..    E eye         (color 6)
-//   ....KKKHHFFWEHK.    W tail, glint (color 7)
-//   ..KKHHHHFFFEEFK.    N nose        (color 8)
-//   .KWKHHFFFFFFFFNK
-//   KWWWKFFFFFFFFFK.    Light comes from the top: the back and the head are
-//   KWWWFFFSSSFFFSK.    lit, the belly and the far ear are in shade, and a
-//   .KWWFFSFFFSFSSK.    shaded curve marks the haunch.
-//   ..KSFFSFFFSSSK..
-//   ..KSSKKSSSKSK...
-//   ...KK..KKK.K....
+//   .....KK..KK.....    . transparent (color 0)
+//   ....KHHKKHPK....    K outline     (color 1)
+//   ....KSPHKHPK....    H fur, lit    (color 2)
+//   .....KSPKHPK....    F fur         (color 3)
+//   ......KSKHHKK...    S fur, shaded (color 4)
+//   .....KKHHHHHHK..    P inner ear   (color 5)
+//   ...KKHHHFFHWEHK.    E eye         (color 6)
+//   ..KHHFFHFFHEEFK.    W tail, glint (color 7)
+//   .KHHFFFFFPPWWWNK    N nose        (color 8)
+//   KWHFFSSFFFWWHHK.
+//   KWFFSFFFSSHHFK..    Light comes from the top: the back and the head are
+//   KWSFSHHFFSSWFK..    lit, the belly and the far ear are in shade, and a
+//   .KSFSFFFSSHWFK..    shaded curve marks the haunch.
+//   ..KSSSFFFKSSHHK.
+//   ...KHHHHHK.KHHK.
+//   ....KKKKK...KK..
 static const u32 bunny_tiles[32] = {
-    0x00000000, 0x10000000, 0x10000000, 0x10000000, 0x00000000, 0x00000000, 0x10000000, 0x21110000,
-    0x00011011, 0x00152114, 0x00152114, 0x00152114, 0x00152141, 0x00012211, 0x00122222, 0x01267332,
-    0x22221100, 0x33221710, 0x33317771, 0x43337771, 0x34337710, 0x34334100, 0x41144100, 0x10011000,
-    0x01366333, 0x18333333, 0x01333333, 0x01433344, 0x01443433, 0x00144433, 0x00014144, 0x00001011,
+    0x01100000, 0x12210000, 0x25410000, 0x54100000, 0x41000000, 0x21100000, 0x22211000, 0x23322100,
+    0x00000110, 0x00001521, 0x00001521, 0x00001521, 0x00011221, 0x00122222, 0x01267233, 0x01366233,
+    0x33332210, 0x34433271, 0x33343371, 0x32243471, 0x33343410, 0x33444100, 0x22221000, 0x11110000,
+    0x18777553, 0x01227733, 0x00132244, 0x00137443, 0x00137244, 0x01224413, 0x01221012, 0x00110001,
 };
 
 // One palette per bunny color: the three fur shades differ, the outline, ears,

@@ -295,7 +295,7 @@ static bool card_inside(int x, int y) {
 // Draws a full-size card into card_art: an outlined rounded rectangle of
 // paper (lit at the top-left, shaded at the bottom-right; golden for court
 // cards), or the back: a violet lattice inside a paper border, around a gold
-// diamond.
+// diamond with a paw print in the center.
 static void draw_card_art(int kind) {
     for (int y = 0; y < CARD_H; y++) {
         for (int x = 0; x < CARD_W; x++) {
@@ -314,13 +314,19 @@ static void draw_card_art(int kind) {
                 } else {
                     int d = int_abs(2 * x - (CARD_W - 1)) + int_abs(2 * y - (CARD_H - 1));
                     bool a = (x + y) % 6 == 0, b = (x - y + 60) % 6 == 0;
-                    c = d <= 3    ? 12 // the diamond's sparkle
-                        : d <= 7  ? 11 //
-                        : d <= 12 ? 7  // gold
-                        : d <= 15 ? 1  // its dark rim
-                        : a && b  ? 11 // the lattice's crossings
-                        : a || b  ? 10 //
-                                  : 9;
+                    // The four toes and broad pad are mirrored about the center.
+                    int dx = int_abs(2 * x - (CARD_W - 1));
+                    int dy = 2 * y - (CARD_H - 1);
+                    bool toe =
+                        (dx == 3 && (dy == -7 || dy == -5)) || (dx == 7 && (dy == -3 || dy == -1));
+                    bool pad = (dy == 1 && dx <= 3) || ((dy == 3 || dy == 5) && dx <= 5);
+                    c = toe || pad ? 12
+                        : d <= 12  ? 11
+                        : d <= 16  ? 7  // gold
+                        : d <= 19  ? 1  // its dark rim
+                        : a && b   ? 11 // the lattice's crossings
+                        : a || b   ? 10 //
+                                   : 9;
                 }
             } else {
                 bool edge_rb =
@@ -483,58 +489,58 @@ static const char* const pips[4][16] = {
 // gold, C white, 1 outline; r, s, l the suit's base, dark and light colors.
 static const char* const courts[3][16] = {
     {
-        "................",
-        "................",
-        ".1.....11.....1.",
-        "171...1771...171",
-        "1771.177771.1771",
-        "1777177777717771",
-        "1777777777777771",
-        "178rr78lr87rr871",
-        "178sr78sr87sr871",
-        "1788888888888881",
-        "1777777777777771",
-        "17C7C7C7C7C7C771",
-        "1888888888888881",
-        ".11111111111111.",
-        "................",
-        "................",
-    },
-    {
-        "................",
-        "................",
-        ".....111111.....",
-        "....1lrrrrs1....",
-        "...1lrsrrrrs1...",
-        "...1rrrsrrsr1...",
-        "...1rsrrssrr1...",
-        "...1srrrrrrs1...",
-        "....1ssrrss1....",
-        ".....111111.....",
-        ".....1781.......",
-        "..1111781.......",
-        ".17777781.......",
-        "..1111781.......",
-        ".....1781.......",
-        "................",
-    },
-    {
-        "................",
-        "................",
-        "..111111111111..",
-        "..177777777771..",
-        "..18rrrrrrrr81..",
-        "..18rlrrrrrr81..",
-        "..18rrCrrCrr81..",
-        "..18rrrCCrrr81..",
-        "..18rrrrrrrr81..",
-        "...18rrrrrr81...",
-        "...18rrrrrr81...",
-        "....18rrrr81....",
-        ".....18rr81.....",
-        "......1881......",
         ".......11.......",
+        "......1C71......",
+        ".11....11....11.",
+        "1C71..1771..1C71",
+        "1771.17C771.1771",
+        ".17117Crr771171.",
+        ".17777lrrs77771.",
+        ".17lr78ss87lr81.",
+        ".18rs877778rs81.",
+        ".188877CC778881.",
+        ".17C77777777781.",
+        ".1C78CC77CC7871.",
+        ".17777777777781.",
+        ".18888888888881.",
+        "..111111111111..",
         "................",
+    },
+    {
+        ".....111.11.....",
+        "...11lrr1lr1....",
+        "..1lrrrsrrrs1...",
+        ".1lrrs1llrrs1...",
+        ".1lrs1rrr1rs1...",
+        ".1rr1rlrs1rrs1..",
+        "..1ls1ss1rlrs1..",
+        "..1lrr11rlrs1...",
+        "...1srrrrss1....",
+        "....11sss11.....",
+        "...11.171..111..",
+        "..1C71171.1771..",
+        "..18871711781...",
+        "...118171881....",
+        ".....17811......",
+        "......11........",
+    },
+    {
+        "..111111111111..",
+        ".1C777777777781.",
+        ".17C78888887781.",
+        ".178lllrrrss881.",
+        ".17lrCr77rCrs81.",
+        ".17lrC7777Crs81.",
+        ".17lrCC77CCrs81.",
+        ".17lrrC77Crrs81.",
+        "..17rrC77Crs81..",
+        "..17rrrCCrrs81..",
+        "...17rrCCrs81...",
+        "...178rrrr881...",
+        "....178rr881....",
+        ".....178881.....",
+        "......1781......",
+        ".......11.......",
     },
 };
 

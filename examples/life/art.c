@@ -223,8 +223,8 @@ static void ring(u32* tiles, int size) {
 }
 
 // The letters of LIFE in the font's shapes (label.c's, drawn again here as
-// cells): a lit cell 5 x 5 pixels with a bright corner, a pixel of shadow
-// right and below, one of six colors by a hash of where it is.
+// cells): a colony of rounded cells with a glint and a dark rim. The six theme
+// shades follow a diagonal across each letter.
 static const char* const logo_letters[LOGO_FRAMES][7] = {
     {"#....", "#....", "#....", "#....", "#....", "#....", "#####"},
     {"###", ".#.", ".#.", ".#.", ".#.", ".#.", "###"},
@@ -234,6 +234,11 @@ static const char* const logo_letters[LOGO_FRAMES][7] = {
 static u8 logo_widths[LOGO_FRAMES];
 
 static void build_logo(void) {
+    // Transparent, glint, upper rim, highlight, body, shade, lower rim.
+    static const u8 cell[6][6] = {
+        {0, 2, 2, 2, 0, 0}, {2, 1, 3, 3, 4, 0}, {2, 3, 4, 4, 4, 6},
+        {2, 4, 4, 4, 4, 6}, {0, 4, 4, 4, 5, 6}, {0, 0, 6, 6, 6, 0},
+    };
     for (int f = 0; f < LOGO_FRAMES; f++) {
         u32* tiles = logo_tiles + f * 32 * 8;
         int width = 0;
@@ -243,23 +248,12 @@ static void build_logo(void) {
                     continue;
                 if (col + 1 > width)
                     width = col + 1;
-                u32 shade = 1 + (u32)((row * 7 + col * 3 + f * 5) * 2654435761u >> 29) % 6;
-                int x0 = col * 6, y0 = row * 6;
-                // Faceted cells with a bright upper edge and a recessed corner.
-                for (int y = 0; y < 5; y++) {
-                    for (int x = 0; x < 5; x++) {
-                        u32 color = shade;
-                        if (x + y < 2 || (y == 0 && x < 4))
-                            color = 7;
-                        else if (x + y >= 7)
-                            color = 8;
-                        pixel(tiles, 32, x0 + x, y0 + y, color);
-                    }
-                }
-                for (int i = 1; i <= 5; i++) {
-                    pixel(tiles, 32, x0 + 5, y0 + i, 8);
-                    pixel(tiles, 32, x0 + i, y0 + 5, 8);
-                }
+                u32 shade = 1 + (u32)(row * 2 + col + f) / 4;
+                const u32 ink[] = {0, 7, 1, shade > 1 ? shade - 1 : 1, shade, shade + 1, 8};
+                for (int y = 0; y < 6; y++)
+                    for (int x = 0; x < 6; x++)
+                        if (cell[y][x])
+                            pixel(tiles, 32, col * 6 + x, row * 6 + y, ink[cell[y][x]]);
             }
         }
         logo_widths[f] = (u8)(width * 6);

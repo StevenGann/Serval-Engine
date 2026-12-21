@@ -87,18 +87,18 @@ static void draw(const char* const* rows, int count, int x, int y) {
 
 // --- The paddle and the ball ---------------------------------------------------
 //
-// Glossy capsules: a shine down the left, a shadow down the right, and three
-// grip lines across the paddle's middle.
+// Glossy capsules: a shine down the left, a shadow down the right, and a pair of
+// end caps and diagonal grips across the paddle's middle.
 
 static const char* const paddle_art[32] = {
-    "..KKKK..", ".KWWHHK.", "KHWHBBSK", "KHWBBBSK", "KHWBBBSK", "KHHBBBSK", "KHBBBBSK", "KHBBBBSK",
-    "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KSSSSSSK", "KHBBBBSK", "KSSSSSSK",
-    "KHBBBBSK", "KSSSSSSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK",
-    "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBSSK", "KBBBSSSK", ".KSSSSK.", "..KKKK..",
+    "..KKKK..", ".KWHHHK.", "KHWWBBSK", "KHWBBBSK", "KHBBBSSK", "KSSSSSSK", "KHHHHHBK", "KHWBBBSK",
+    "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHHBBBSK", "KSHHHBSK", "KSSSHHSK", "KHBSSSSK", "KHHBBBSK",
+    "KSHHHBSK", "KSSSHHSK", "KHBSSSSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBBBSK", "KHHBBBSK",
+    "KSSSSSSK", "KHHHHHBK", "KHWBBBSK", "KHBBBBSK", "KHBBBBSK", "KHBBSSSK", ".KSSSSK.", "..KKKK..",
 };
 
 static const char* const ball_art[8] = {
-    "..KKKK..", ".KWHBBK.", "KWHBBBSK", "KHBBBBSK", "KBBBBBSK", "KBBBBSSK", ".KSSSSK.", "..KKKK..",
+    "..KKKK..", ".KHWWBK.", "KHWWHHBK", "KHWBBBSK", "KHBBBSSK", "KBBSSHBK", ".KSSSBK.", "..KKKK..",
 };
 
 // A paddle's halo, 16x32 with the paddle's 8x32 in the middle: the glow color

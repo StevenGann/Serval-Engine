@@ -89,14 +89,14 @@ static u32* canvas_pack(u32* out) {
 // SERVAL_BODY_H) starts 4 pixels in and 12 down, the sprite's origin.
 
 static const char* const serval_body[16] = {
-    "...................KK...KK......", "..................KDDK.KDDK.....",
-    "..................KDOK.KDOK.....", "..................KOOKKKOOK.....",
-    ".................KOOOOOOOOK.....", ".................KOODOOOOOOK....",
-    ".................KOOOOOOEKOOK...", ".................KOOOOOOOOOWWK..",
-    "..................KOODOOOOWWNK..", "..................KOOOOOOWWWK...",
-    "........KKKKKKKKKKKOOOOLLKKK....", ".......KOODOOOODOOOODOOOLLK.....",
-    "......KOOOOOOOOOOOOOOOOOLLK.....", "......KOODOOODOOOODOOODOLLK.....",
-    ".....KSOOOOOOOOOOOOOOOOLLK......", "....KDSSSSLLLLLLLLLLLSSOOK......",
+    "..................KKK....KK.....", ".................KDDDK..KDDK....",
+    ".................KDWWDKKDWOK....", ".................KDLLOLOODOK....",
+    "..................KOLDOLDOOLK...", ".................KSODOLOLWWOK...",
+    ".................KOOLLOKEKOLK...", ".................KSDLDOOWKDWNK..",
+    "..................KSODOLLWWWK...", "..................KSOOLLWKK.....",
+    "........KKKKKKKKKKOOLDOOLWK.....", "......KKLLLOOLLLLDOODOOLWWK.....",
+    ".....KSOOOODDOODOOOOLDOOLWK.....", ".....KSOODOLLOOOOSODOLLLLK......",
+    "....KDSOOOOSLLSSSLLLOOOLLK......", "....KDSOOOSLLWWWWWLLSSOOLK......",
 };
 
 // Legs (and the tail's tip) under the body: standing, and the two strides
@@ -120,7 +120,7 @@ static const char* const serval_legs[LEG_POSES][8] = {
 // Sitting (time is up): the head as standing, the body sat down, the tail
 // curled on the ground.
 static const char* const serval_sitting[14] = {
-    "...............KKKKOOOOLLKKK....", ".............KKOODOOOOOLLK......",
+    "..............KKKKKOOOLLLKK.....", ".............KKOODOOOOOLLK......",
     "............KOOOOOOOODOOLLK.....", "...........KOODOOOOOOOOOLLK.....",
     "..........KOOOOOODOOOOOLLK......", ".........KOOOODOOOOOOOLLLK......",
     "........KOOOOOOOOOKSOKLLK.......", "........KOODOOOOOKKSOKLLK.......",

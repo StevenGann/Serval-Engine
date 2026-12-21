@@ -58,14 +58,14 @@ static const char lamp_keys[] = ".KIHGW";
 // (SPRITE_FLIP_H faces it left). A frame is 32x32, the picture in its
 // bottom 24 rows, the body in 16 rows and the legs below.
 static const char* const serval_body[16] = {
-    "...................KK...KK......", "..................KDDK.KDDK.....",
-    "..................KDOK.KDOK.....", "..................KOOKKKOOK.....",
-    ".................KOOOOOOOOK.....", ".................KOODOOOOOOK....",
-    ".................KOOOOOOEKOOK...", ".................KOOOOOOOOOWWK..",
-    "..................KOODOOOOWWNK..", "..................KOOOOOOWWWK...",
-    "........KKKKKKKKKKKOOOOLLKKK....", ".......KOODOOOODOOOODOOOLLK.....",
-    "......KOOOOOOOOOOOOOOOOOLLK.....", "......KOODOOODOOOODOOODOLLK.....",
-    ".....KSOOOOOOOOOOOOOOOOLLK......", "....KDSSSSLLLLLLLLLLLSSOOK......",
+    "..................KKK....KK.....", ".................KDDDK..KDDK....",
+    ".................KDWWDKKDWOK....", ".................KDLLOLOODOK....",
+    "..................KOLDOLDOOLK...", ".................KSODOLOLWWOK...",
+    ".................KOOLLOKEKOLK...", ".................KSDLDOOWKDWNK..",
+    "........KKKK......KSODOLLWWWK...", ".......KLLLLKK....KSOOLLWKK.....",
+    "......KLOODOLLKKKKOOLDOOLWK.....", ".....KLODOOOLLOOODOODOOLWWK.....",
+    ".....KSOOOODDOODOOOOLDOOLWK.....", ".....KSOODOLLOOOOSODOLLLLK......",
+    "....KDSOOOOSLLSSSLLLOOOLLK......", "....KDSOOOSLLWWWWWLLSSOOLK......",
 };
 
 // Standing, then the two strides of the walk: frames 0, 1 and 2.
@@ -88,14 +88,14 @@ static const char* const serval_legs[SERVAL_FRAMES][8] = {
 // The lamp's post and lantern, 16x32; the flame (W) is 6-7 rows below the
 // top, 9 pixels above the post's center.
 static const char* const lamp_post[32] = {
-    "................", ".....KKKKKK.....", "....KIHHHHIK....", "...KKKKKKKKKK...",
-    "....KGGGGGGK....", "....KGGWWGGK....", "....KGWWWWGK....", "....KGWWWWGK....",
-    "....KGGWWGGK....", "....KGGGGGGK....", "...KKKKKKKKKK...", "....KIIIIIIK....",
-    ".....KKIHKK.....", "......KIHK......", "......KIHK......", "......KIHK......",
-    "......KIHK......", "......KIHK......", "......KIHK......", "......KIHK......",
-    "......KIHK......", "......KIHK......", "......KIHK......", "......KIHK......",
-    "......KIHK......", "......KIHK......", "......KIHK......", ".....KKIHKK.....",
-    ".....KIIIHHK....", "....KIIIIIHHK...", "...KIIIIIIIHHK..", "...KKKKKKKKKKK..",
+    ".......KK.......", "......KHHK......", ".....KHHIIK.....", "...KKHHHIIIKK...",
+    "..KHHHHHHIIIIK..", "...KKKKKKKKKK...", "....KHGWWGIK....", "....KHGWWGIK....",
+    "....KHWWWWIK....", "....KIWWWWIK....", "....KIGWWGIK....", "...KKHHHIIIKK...",
+    "....KIIHHIIK....", ".....KKHHKK.....", "......KIIK......", ".....KHHIIK.....",
+    "......KHIK......", "......KHIK......", "......KHIK......", "......KHIK......",
+    "......KHIK......", "......KHIK......", "......KHIK......", "......KHIK......",
+    ".....KHHIIK.....", ".....KKIIKK.....", ".....KHHIIK.....", "....KIHHIIIK....",
+    "....KIHHIIIK....", "...KHHHHIIIIK...", "..KKIIIIIIIIKK..", "..KKKKKKKKKKKK..",
 };
 #define FLAME_ABOVE_CENTER 9
 

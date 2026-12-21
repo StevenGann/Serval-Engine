@@ -648,6 +648,10 @@ static u32* build_record(u32* out) {
                 c = 1; // the spindle's hole
             else if (r == 11)
                 c = 7; // the label's edge
+            else if (r == 10)
+                c = (int_abs(dx) < 3 || int_abs(dy) < 3) ? 8 : 9;
+            else if (int_abs(dx) >= 13 && int_abs(dy) <= 3)
+                c = 8; // short rules on either side of the paw
             else if (in_ellipse(dx, dy, 0, 2, 8, 6) || in_ellipse(dx, dy, -8, -7, 3, 3) ||
                      in_ellipse(dx, dy, -3, -13, 3, 3) || in_ellipse(dx, dy, 3, -13, 3, 3) ||
                      in_ellipse(dx, dy, 8, -7, 3, 3))
@@ -662,8 +666,8 @@ static u32* build_record(u32* out) {
     return pack(64, 64, out);
 }
 
-// The light on the record, which stays still while it turns: two arcs at
-// the top left, a fainter pair at the bottom right.
+// The light on the record, which stays still while it turns: a bright fan at
+// the top left, a fainter one at the bottom right.
 static u32* build_glare(u32* out) {
     int root = 0;
     canvas_clear();
@@ -673,14 +677,14 @@ static u32* build_glare(u32* out) {
             root = isqrt_from(dx * dx + dy * dy, root);
             int r = root / 2;
             int ax = int_abs(dx), ay = int_abs(dy);
-            bool diagonal = ay * 5 > ax * 2 && ax * 5 > ay * 2;
-            bool arc = r == 14 || r == 15 || (r >= 20 && r <= 22) || r == 26;
-            if (!diagonal || !arc)
+            // Split the reflection into tapering bands across the grooves.
+            if (r < 13 || r > 29 || r == 17 || r == 24 || dx * dy < 0)
                 continue;
-            if (dx < 0 && dy < 0)
-                put(x, y, 6);
-            else if (dx > 0 && dy > 0 && r >= 20)
-                put(x, y, 7);
+            int offset = ax - ay;
+            if (int_abs(offset) <= r / 4)
+                put(x, y, dx > 0 ? 7 : r % 2 ? 6 : 3);
+            else if ((offset >= r / 2 && offset < r) || (offset <= -r / 2 && offset > -3 * r / 4))
+                put(x, y, dx < 0 && r % 2 ? 6 : 7);
         }
     sprite(SPR_GLARE, SPRITE_64x64, 1, PAL_METAL, out, 32, 32);
     return pack(64, 64, out);
@@ -717,10 +721,19 @@ static u32* build_arm(u32* out) {
                                 seg_dist2(x, y, p[1][0], p[1][1], p[2][0], p[2][1]));
                 if (d <= 16 * 3 / 2)
                     put(x, y, d <= 16 / 2 ? 2 : 3);
-                if (in_ellipse(x, y, p[2][0], p[2][1], 3, 3))
-                    put(x, y, in_ellipse(x, y, p[2][0] - 1, p[2][1] - 1, 1, 1) ? 2 : 3);
-                if (x == p[2][0] && y == p[2][1] + 2)
-                    put(x, y, 5); // the stylus's red tip
+                // Metal cartridge with a gold collar, vents and a ruby stylus.
+                int v = y - p[2][1];
+                int u = x - p[2][0] - (f == ARM_PLAY ? -v / 2 : 0);
+                if (v >= -6 && v <= 2 && int_abs(u) <= (v > 0 ? 2 : 3)) {
+                    int metal = u == -2 ? 2 : u < 1 ? 3 : 4;
+                    if (v == -5 || v == -6)
+                        metal = u < 0 ? 8 : 9;
+                    if ((v == -3 || v == -1) && int_abs(u) < 2)
+                        metal = 1;
+                    put(x, y, metal);
+                }
+                if (v == 3 && int_abs(u) <= 1)
+                    put(x, y, 5);
                 // The counterweight, then the pivot's base over the tube.
                 if (x >= p[0][0] - 3 && x <= p[0][0] + 3 && y >= 1 && y <= 3)
                     put(x, y, y == 1 ? 3 : 4);

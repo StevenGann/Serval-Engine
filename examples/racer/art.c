@@ -486,21 +486,21 @@ static void build_palettes(void) {
 // The jeep's left half; the right half is its mirror image.
 static const char* const jeep_half[JEEP_H] = {
     "................................", "................................",
-    "................................", "................................",
-    ".....KKKKKKKKKKKKKKKKKKKKKKKKKKK", ".....KGKGGGGGGGGGGGGGGGGGGGGGGGG",
-    ".....KGKKKKKKKKKKKKKKKKKKKKKKKKK", ".....KGK........................",
-    ".....KGK........................", ".....KGK........................",
-    ".....KGK....KKKKKKKKKK..........", ".....KGK...KSSSSSSSSSSK.........",
-    ".....KGK..KSssssssssssSK.....KKK", "..KKKKKKKKKKKKKKKKKKKKKKKKKKKTTT",
-    ".KLLLLLLLLLLLLLLLLLLLLLLLLLtTTTT", ".KDDKKKKKKBBBBBBBBBBBBBBBBKTTTTH",
-    ".KDDKrrrrKBBBBBBBBBBBBBBBBKTTTHH", ".KDDKRRRRKBBBBBBBBBBBBBBBKTTTHHt",
-    ".KDDKRRRRKBBBBBBBBBBBBBBBKtTTHHt", ".KDDKRRRRKBBBBBBBBBBBBBBBKTTTHHt",
-    ".KDDKKKKKKBBBBBBBBBBBBBBBBKTTTHH", ".KDDDDDDDDDDDDDDDDDDDDDDDDKTTTTH",
-    ".KDDDDDDDDDDDDDDDDDDDDDDDDDtTTTT", ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKTTT",
-    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK", "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
-    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK", "..KTttTttTttTKtttttttttttKPPPPPP",
-    "..KTTTTTTTTTTKtttttttttttKPKPKPK", "..KTttTttTttTKKKKKKKKKKKKKPPPPPP",
-    "..KTTTTTTTTTTKKKKKKKKKKKKKKKKKKK", "...KKKKKKKKKK...................",
+    ".......KKKKKKKKKKKKKKKKKKKKKKKKK", "......KHHHHHHHHHHHHHHHHHHHHHHHHH",
+    ".....KHGKKKKKGKKKKKKGKKKKKKKKKKK", ".....KGK....KGK...KGGGK.........",
+    ".....KGK.....K.....KKK..........", ".KKKKKGK........................",
+    "KHHHGKGK........................", "KGGGtKGK........................",
+    ".KKKKGGK........................", ".....KGK...KSSSSSSSSSSK.........",
+    ".....KGK..KSssssssssssSK.....KKK", "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKTTT",
+    "KHHHHHHHHHHHHHHHHHHHHHHHHHtTTTTT", "KLLKKKKKKKLLLLLLLLLLLLLKBKTTtTHH",
+    "KDKGrrrrrGKDBBDDDDDDDDBKHKtTTHHH", "KDKrHRRRRrKLBBBBBBBBBBBKGKTTtHHG",
+    "KDKrRRRRRrKDBLLLLLLLLLBKGKtTTHGt", "KDKGPPPPPGKDBDDDDDDDDDBKGKTTtHHG",
+    "KDKKrrrrKKKDBBBBBBBBBBBKHKtTTHHH", "KDDDKKKKDDDDDDDDDDDDDDDKDKTTtTHH",
+    "KDDttttttDDDDDDDDDDDDDDDDDtTTTTT", "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKTTT",
+    ".KGGHHHGGGGGKHHGGGGGGGGGGGGGGGGG", "GKtttGtttGttKGGttttttttttttttttt",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK", "..KTttTTttTTtKtttttttttttKPPPPPP",
+    "..KttTTttTTttKtttttttttttKPKPKPK", "..KTttTTttTTtKKKKKKKKKKKKKPPPPPP",
+    "..KttTTttTTttKKKKKKKKKKKKKKKKKKK", "...KKKKKKKKKK...................",
 };
 
 // The serval's head from behind, over the driver's (left) seat: its ears'
@@ -508,38 +508,38 @@ static const char* const jeep_half[JEEP_H] = {
 #define SERVAL_ROWS 10
 #define SERVAL_X 9
 static const char* const serval_head[SERVAL_ROWS] = {
-    "..K..........K..", ".KKK........KKK.", ".KKKK......KKKK.", ".KKWKK....KKWKK.",
-    ".KKWWKKKKKKWWKK.", ".KKKKKOOOOKKKKK.", ".KKOOOsOOsOOOKK.", "KOOsOOOOOOOOsOOK",
-    "KOOOOsOOOOsOOOOK", "KOOOOOOOOOOOOOOK",
+    ".KK..........KK.", "KKKK........KKKK", "KKWKK......KKWKK", "KWWWK......KWWWK",
+    "KKWWKKKKKKKKWWKK", ".KKKOOssOOOOKKK.", ".KOOsOssOsOOOsK.", "KOOOsOOOOOOsOOOK",
+    "KOsOOOssOsOOOsOK", "KsOOOsOOOOssOOOK",
 };
 
 // The jeep from the front, for a spin: headlamps, the grille, the bumper;
 // its left half. The serval's face looks out over the wheel.
 static const char* const front_half[JEEP_H] = {
     "................................", "................................",
-    "................................", "................................",
-    ".....KKKKKKKKKKKKKKKKKKKKKKKKKKK", ".....KGHGGGGGGGGGGGGGGGGGGGGGGGG",
-    ".....KGKKKKKKKKKKKKKKKKKKKKKKKKK", ".....KGK........................",
-    ".....KGK........................", ".....KGK........................",
-    ".....KGK........................", ".....KGK........................",
+    ".......KKKKKKKKKKKKKKKKKKKKKKKKK", "......KHHHHHHHHHHHHHHHHHHHHHHHHH",
+    ".....KHGKKKKKGKKKKKKGKKKKKKKKKKK", ".....KGK....KGK...KGGGK.........",
+    ".....KGK.....K.....KKK..........", ".KKKKKGK........................",
+    "KHHHGKGK........................", "KGGGtKGK........................",
+    ".KKKKGGK........................", ".....KGK........................",
     ".....KGK........................", "..KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
-    ".KLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL", ".KBBKKKKKKBBBBBBBBBBBBBBBBKGGKGG",
-    ".KBKWWWWWKBBBKGGKGGKGGKGGKKGGKGG", ".KBKWHHHWKBBBKGGKGGKGGKGGKKGGKGG",
-    ".KBKWHHHWKBBBKGGKGGKGGKGGKKGGKGG", ".KBKWWWWWKBBBKGGKGGKGGKGGKKGGKGG",
-    ".KBBKKKKKKBBBKKKKKKKKKKKKKKKKKKK", ".KDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    ".KLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL", ".KBKKGGGGKKBBBBBBBBBBBBBBBKGGKGG",
+    ".KBKGHWWWHGBBKGGKGGKGGKGGKKGGKGG", ".KBKGWWHHHGBBKGGKGGKGGKGGKKGGKGG",
+    ".KBKGHWHHHGBBKGGKGGKGGKGGKKGGKGG", ".KBKGGHHGGKBBKGGKGGKGGKGGKKGGKGG",
+    ".KBKKrrrrKKBBKKKKKKKKKKKKKKKKKKK", ".KDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
     ".KDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
-    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK", "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
-    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK", "..KTttTttTttTKtttttttttttttttttt",
-    "..KTTTTTTTTTTKtttttttttttttttttt", "..KTttTttTttTKKKKKKKKKKKKKKKKKKK",
-    "..KTTTTTTTTTTKKKKKKKKKKKKKKKKKKK", "...KKKKKKKKKK...................",
+    ".KGGHHHGGGGGKHHGGGGGGGGGGGGGGGGG", "GKtttGtttGttKGGttttttttttttttttt",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK", "..KTttTTttTTtKtttttttttttttttttt",
+    "..KttTTttTTttKtttttttttttttttttt", "..KTttTTttTTtKKKKKKKKKKKKKKKKKKK",
+    "..KttTTttTTttKKKKKKKKKKKKKKKKKKK", "...KKKKKKKKKK...................",
 };
 
 #define FACE_ROWS 12
 #define FACE_X 39
 static const char* const serval_face[FACE_ROWS] = {
-    "..K..........K..", ".KOK........KOK.", ".KOOK......KOOK.", ".KOWOK....KOWOK.",
-    ".KOWOOKKKKOOWOK.", ".KOOOOOOOOOOOOK.", ".KOKKOOOOOOKKOK.", "KOOKHOOOOOOHKOOK",
-    "KOOOOOOKKOOOOOOK", "KOsOOOOWWOOOOsOK", ".KOOOOOOOOOOOOK.", "..KKOOOOOOOOKK..",
+    ".KK..........KK.", "KOsK........KsOK", "KOWOK......KOWOK", "KOWWOKKKKKKOWWOK",
+    ".KOOOOsOOsOOOOK.", ".KOsOWWOOWWOsOK.", "KOOOKHKOOKHKOOOK", "KOsOKKKWWKKKOsOK",
+    "KOOOsWWKKWWsOOOK", ".KOsWWWWWWWWsOK.", "..KOWWWKKWWWOK..", "...KKKKKKKKKK...",
 };
 
 // The jeep side on, nose to the left, the serval at the wheel: a spin's

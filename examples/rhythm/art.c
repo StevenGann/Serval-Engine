@@ -835,19 +835,19 @@ static const char serval_keys[] = " KGCSPEWD";
 // Its left halves (16 wide), mirrored for the right: the head and its great
 // ears (from the figure's top), the body (from line 26), the legs (42).
 static const char* const serval_head[26] = {
-    "...KKKK.........", "..KDDDDK........", "..KDCCDDK.......", ".KDCCCCDK.......",
-    ".KDCPPCCDK......", ".KDCPPPCDK......", ".KDCPPPCDK......", ".KDCPPPCDK......",
-    ".KDCCPPCDK......", "..KDCPPCDKKKK...", "..KDCCCDKGGGGKKK", "...KDCCKGGSGGGGG",
-    "....KDKGSGGGSGGG", ".....KGGGGGGGGGG", ".....KGGGGGGGGGG", ".....KGKKKKGGGGG",
-    ".....KGKEWKGGGGG", ".....KGKEEKGGGGC", ".....KGGKKGGGGCC", ".....KGGGGGGGCCC",
-    "......KGGGGGCCPP", "......KGGGCCCCKP", ".......KGCCCCCCK", ".......KGCCCCKKC",
-    "........KCCCCCCC", ".........KKCCCCC",
+    "...KKKK.........", "..KDDDDK........", ".KDCCCCDK.......", ".KDCPPCDK.......",
+    ".KDCPPPCCK......", ".KDCPPPCDK......", ".KDCPPPCDK......", ".KDCPPPCDK......",
+    ".KDCCPPCDK......", "..KDCPCDKKKKK...", "..KDCCDKCCGGGKKK", "...KDDKGGGGGGGGS",
+    "....KKGSSGGGSGGS", ".....KGGGGGSCGGG", "....KGGGCCCCGGGG", "....KGGKKKKKGGGC",
+    "....KGSKEEWKGGGC", "....KGGKEEEKGGCC", "....KGGGKKKGGCCC", "....KCGSGKGGCCPP",
+    ".....KCGGGCCCCKP", "....KCCGSCCCCCCK", ".....KCCCCSCCKKC", "......KCCCCKKCCC",
+    ".......KKCCCCCCC", ".........KKCCCCC",
 };
 static const char* const serval_body[16] = {
-    "..........KGCCCC", ".........KGGCCCC", "........KGGSCCCC", ".......KGSGGCCCC",
-    "......KGGGGGCCCC", "......KGSGGSGCCC", "......KGGGGGGCCC", "......KGGSGGGCCC",
-    "......KGSGGGSGCC", "......KGGGGGGGCC", "......KGGSGGGGCC", "......KGSGGGSGGC",
-    "......KGGGGGGGGG", "......KGGSGGGSGG", "......KGGGGGGGGG", ".......KGGGGGGKK",
+    "..........KGCCCC", ".........KGGGCCC", "........KGSSGGCC", ".......KGGGGGSGG",
+    "......KGGGSSGGGP", "......KSGGGGGGPP", "......KGGGSGGPPP", "......KGGGGGCCCG",
+    "......KGSGGCCCCG", "......KGGGGCCCCG", "......KGGSGGCCCG", "......KGSGGGGGCG",
+    "......KGGGGGSGGG", "......KGGSGGGGSG", "......KGGGGSGGGG", ".......KGGGGGGKK",
 };
 static const char* const serval_legs[13] = {
     ".......KGGGGGK..", ".......KGSGGGK..", ".......KGGGGGK..", ".......KGGGSGK..",

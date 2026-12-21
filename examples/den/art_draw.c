@@ -1404,16 +1404,16 @@ static const char kit_keys[] = " Ohcswkabfepnidg";
 
 enum { KH_OPEN, KH_SHUT, KH_HAPPY, KH_SAD, KH_SAD_SHUT, KH_COUNT };
 static const char* const kit_heads[KH_COUNT][7] = {
-    [KH_OPEN] = {"..k...k..", ".kwk.kic.", ".kwk.kic.", ".hkhhhcc.", "hhccOOcc.", "hcccepccn",
-                 "scccgwwO."},
-    [KH_SHUT] = {"..k...k..", ".kwk.kic.", ".kwk.kic.", ".hkhhhcc.", "hhcccccc.", "hcccOOccn",
-                 "sccccwwO."},
-    [KH_HAPPY] = {"..k...k..", ".kwk.kic.", ".kwk.kic.", ".hkhhhcc.", "hhcccOcc.", "hcccOcOcn",
-                  "sccccwwO."},
-    [KH_SAD] = {".........", ".........", "kkkkk....", "kwkkhhcc.", "hhcOOOcc.", "hcccepccn",
-                "scccgwwO."},
-    [KH_SAD_SHUT] = {".........", ".........", "kkkkk....", "kwkkhhcc.", "hhcccccc.", "hcccOOccn",
-                     "sccccwwO."},
+    [KH_OPEN] = {".kk...kk.", "kwwk.kik.", "kwikckic.", "skhchacc.", "haccwgpch", "scbceppwn",
+                 "scswwwww."},
+    [KH_SHUT] = {".kk...kk.", "kwwk.kik.", "kwikckic.", "skhchacc.", "haccwwhch", "scbcOOOwn",
+                 "scswwwww."},
+    [KH_HAPPY] = {".kk...kk.", "kwwk.kik.", "kwikckic.", "skhchacc.", "haccwOchh", "scbcOcOwn",
+                  "scswwwnw."},
+    [KH_SAD] = {".........", ".kk..kk..", "kwwkkwic.", "khhcOOcc.", "hacccgpc.", "scbceppwn",
+                "scswwwww."},
+    [KH_SAD_SHUT] = {".........", ".kk..kk..", "kwwkkwic.", "khhcOOcc.", "hacccccc.", "scbcOOOwn",
+                     "scswwwww."},
 };
 
 enum {
@@ -1431,18 +1431,18 @@ enum {
 };
 // Bodies: frame rows 7-14.
 static const char* const kit_bodies[KB_COUNT][8] = {
-    [KB_STAND] = {"................", "..kchhbhbcwww...", "...hccacccsw....", "...cfcccaccs....",
-                  "...sccwwwwcs....", "...ccd...ccd....", "...ccd...ccd....", "...cccd..cccd..."},
-    [KB_TAIL] = {".k..............", "..cchhbhbcwww...", "...hccacccsw....", "...cfcccaccs....",
-                 "...sccwwwwcs....", "...ccd...ccd....", "...ccd...ccd....", "...cccd..cccd..."},
-    [KB_WALK0] = {"................", "..kchhbhbcwww...", "...hccacccsw....", "...cfcccaccs....",
-                  "...sccwwwwcs....", "...ccd...ccd....", "..ccd.....ccd...", ".cccd.....cccd.."},
-    [KB_WALK1] = {"................", "..kchhbhbcwww...", "...hccacccsw....", "...cfcccaccs....",
-                  "...sccwwwwcs....", "...ccd...ccd....", "...ccdd..ccdd...", "...ccc...ccc...."},
-    [KB_WALK2] = {"................", "..kchhbhbcwww...", "...hccacccsw....", "...cfcccaccs....",
-                  "...sccwwwwcs....", "...dcc...dcc....", "..dcc.....dcc...", ".ddcc....ddccc.."},
-    [KB_WALK3] = {"................", "..kchhbhbcwww...", "...hccacccsw....", "...cfcccaccs....",
-                  "...sccwwwwcs....", "...dcc...dcc....", "...dccc..dccc...", "...ddd....ddd..."},
+    [KB_STAND] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...wwd...wwd....", "...wwd...wwd....", "...cwwd..cwwd..."},
+    [KB_TAIL] = {".k..............", "..cchhbhbcwww...", "...hcbccacww....", "...ccfacbcws....",
+                 "...sccwwwscs....", "...wwd...wwd....", "...wwd...wwd....", "...cwwd..cwwd..."},
+    [KB_WALK0] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...wwd...wwd....", "..wwd.....wwd...", ".cwwd.....cwwd.."},
+    [KB_WALK1] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...wwd...wwd....", "...wwdd..wwdd...", "...ccc...ccc...."},
+    [KB_WALK2] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...dcc...dcc....", "..dcc.....dcc...", ".ddcc....ddccc.."},
+    [KB_WALK3] = {"................", "..kchhhcbchww...", "...hcbccacww....", "...ccfacbcws....",
+                  "...sccwwwscs....", "...dcc...dcc....", "...dccc..dccc...", "...ddd....ddd..."},
     [KB_SIT] = {"................", "......hhbcw.....", "....hhcacsw.....", "...hcccfcsw.....",
                 "..hcacccccw.....", "..ccccccscw.....", ".kcccsswccw.....", "kkccccsccccc...."},
     [KB_LIE] = {"................", "................", "................", "...hhhhhb.......",
