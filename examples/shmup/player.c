@@ -21,6 +21,7 @@ u32 player;
 int lives, bombs, power;
 int invulnerable;
 static int fire_cooldown;
+static int roll;   // signed bank, eased through level on reversals
 static int muzzle; // frames left showing the muzzle flash
 static int respawn_timer;
 int bomb_glow; // frames left of the bomb's white flash (game.c)
@@ -37,6 +38,7 @@ void player_spawn(void) {
     if (i == MAX_ENT)
         return; // can't happen with the budget in game.h; tried again next frame
     player = i;
+    roll = muzzle = 0;
     spr_depth[i] = DEPTH_PLAYER;
     player_alive = true;
     invulnerable = INVULNERABLE;
@@ -102,7 +104,7 @@ static void fire(bool focus) {
             shot(x + FX(6), y + FX(4), 18, SHOT_FRAME_NEEDLE, 1);
         }
     }
-    muzzle = 3;
+    muzzle = MUZZLE_FRAMES;
     psg_play(SND_SHOT);
 }
 
@@ -150,10 +152,14 @@ void player_update(void) {
     pos_x[i] = int_clamp(x, FX(6 - HITBOX / 2), FX(FIELD_W - 6 - HITBOX / 2));
     pos_y[i] = int_clamp(y, FX(8), FX(FIELD_H - 8 - HITBOX));
 
-    // Banking: the banked frame, mirrored for the left. The flame flickers.
-    u8 flame = (u8)(frame_count() / 3 % 2);
-    spr_frame[i] = (u8)((dx ? SHIP_FRAME_BANK : SHIP_FRAME_LEVEL) + flame);
-    u16 flags = SPRITE_SCREEN | (dx < 0 ? SPRITE_FLIP_H : 0);
+    // Shallow turns in focus mode. Roll through level when reversing,
+    // and settle flat against the edge of the field.
+    int target = (pos_x[i] == x ? dx : 0) * (focus ? 3 : 6);
+    roll += (target > roll) - (target < roll);
+    int bank = int_abs(roll) >= 5 ? 2 : int_abs(roll) >= 2 ? 1 : 0;
+    int jet = (frame_count() / 2) % JET_FRAMES;
+    spr_frame[i] = (u8)(bank * JET_FRAMES + jet);
+    u16 flags = SPRITE_SCREEN | (roll < 0 ? SPRITE_FLIP_H : 0);
     // Blinking while invulnerable: hidden on alternate 4-frame stretches.
     if (invulnerable > 0) {
         invulnerable--;
@@ -183,7 +189,8 @@ void player_draw(void) {
     if (button_down(BUTTON_R))
         sprite_draw(SPR_HITBOX, 0, fx_to_int(pos_x[player]), fx_to_int(pos_y[player]), 0);
     if (muzzle > 0 && !(spr_flags[player] & SPRITE_HIDDEN))
-        sprite_draw(SPR_MUZZLE, 0, fx_to_int(player_x()), fx_to_int(player_y()) - 11, 0);
+        sprite_draw(SPR_MUZZLE, (u8)(MUZZLE_FRAMES - muzzle), fx_to_int(player_x()),
+                    fx_to_int(player_y()) - 11, 0);
 }
 
 void player_hit(void) {

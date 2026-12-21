@@ -613,7 +613,7 @@ void game_frame(void) {
     // higher spr_depth in front (game.h lists the depths).
     if (state == TITLE && !scores_page) { // the ship, bobbing gently
         int bob = fx_to_int(fx_sin((u16)(frame_count() * ANGLE_DEG(3))) * 2);
-        sprite_draw(SPR_SHIP, (u8)(frame_count() / 3 % 2), 120, 109 + bob, 0);
+        sprite_draw(SPR_SHIP, (u8)(frame_count() / 2 % JET_FRAMES), 120, 109 + bob, 0);
     }
     if (state == PLAYING || state == PAUSED || state == GAME_OVER || state == CLEAR) {
         draw_panel();

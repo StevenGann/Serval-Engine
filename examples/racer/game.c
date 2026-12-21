@@ -213,7 +213,7 @@ static void title_frame(void) {
     view_step(&road, TITLE_SPEED, TIME_STAGE(TIME_SUNSET));
     view_draw(&road, 0);
     title_draw(screen_frames++);
-    jeep_draw_cruise(&road);
+    jeep_draw_cruise(&road, cruise);
     objects_draw(&savanna, &road, cruise, NULL, 0, 0);
 }
 
@@ -229,7 +229,7 @@ static void start_race(void) {
     shown_count = 0;
     view_reset(TIME_STAGE(TIME_AFTERNOON)); // every race starts in the afternoon
     hud_reset();
-    dust_reset();
+    jeep_reset();
     sound_quiet();
 }
 
@@ -277,7 +277,7 @@ static void race_frame(void) {
         hud_readout_toggle();
     if (state == RACE) {
         ev |= race_step(&race, held_buttons());
-        dust_step(&race, ev);
+        jeep_step(&race, ev);
         if (!race.countdown)
             since_go++;
         int count = race.countdown ? (race.countdown + 59) / 60 : 0;

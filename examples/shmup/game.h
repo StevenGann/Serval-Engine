@@ -214,12 +214,12 @@ void stage_animate(void);             // the hull's blinking lights (tileset_set
 // --- Art (art.c) -------------------------------------------------------------
 
 enum {
-    SPR_SHIP, // frames: SHIP_FRAME_*
+    SPR_SHIP, // bank angle times JET_FRAMES, then plume phase
     SPR_SHOT, // frames: SHOT_FRAME_*
     SPR_HITBOX,
     SPR_ICON_SHIP,
     SPR_ICON_BOMB,
-    SPR_DART, // 2 frames (animated); the carrier is a dart with PAL_CARRIER
+    SPR_DART, // 4 frames (animated); the carrier is a dart with PAL_CARRIER
     SPR_SPINNER,
     SPR_GUNSHIP,
     SPR_TURRET,     // eye open, eye shut
@@ -253,7 +253,7 @@ enum {
     PAL_FLASH, // every color white: a sprite drawn with it flashes when hit
     PALETTE_COUNT
 };
-enum { SHIP_FRAME_LEVEL, SHIP_FRAME_LEVEL2, SHIP_FRAME_BANK, SHIP_FRAME_BANK2 };
+enum { SHIP_BANKS = 3, JET_FRAMES = 4, SHIP_FRAMES = SHIP_BANKS * JET_FRAMES, MUZZLE_FRAMES = 3 };
 enum { SHOT_FRAME_BOLT, SHOT_FRAME_HEAVY, SHOT_FRAME_NEEDLE };
 #define SPARK_FRAMES 12 // how long a spark's animation lasts
 #define BOOM_FRAMES 20  // how long an explosion's animation lasts

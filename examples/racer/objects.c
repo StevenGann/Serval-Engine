@@ -191,11 +191,27 @@ void objects_draw(const Track* t, const RoadFrame* f, FIXED distance, const Vehi
     }
 }
 
+// Advance only on simulation ticks. The driver looks into a turn
+// before the suspension loads, then the jeep settles on release.
+static int steering;
+
+static void draw_rear(int x, int y, int frame, int look, FIXED distance, bool braking) {
+    int lean = frame == JEEP_LEFT ? -1 : frame == JEEP_RIGHT ? 1 : 0;
+    int driver = braking ? DRIVER_BRAKE : look ? DRIVER_TURN : DRIVER_LEVEL;
+    int phase = (distance / FX(7)) % TREAD_FRAMES;
+    int bounce = (distance / FX(24)) % 4 == 2 && !braking ? 1 : 0;
+    int left = x - JEEP_W / 2;
+    sprite_draw(SPR_DRIVER, (u8)driver, left + DRIVER_X + 2 * lean + look,
+                y - (JEEP_H - 1) + bounce, look < 0 ? SPRITE_FLIP_H : 0);
+    sprite_draw(SPR_TREAD, (u8)phase, left, y - 7, 0);
+    sprite_draw(SPR_TREAD, (u8)phase, left + JEEP_W - 16, y - 7, SPRITE_FLIP_H);
+    sprite_draw(SPR_JEEP, (u8)frame, x, y, braking ? SPRITE_PALETTE(PAL_JEEP_BRAKING) : 0);
+}
+
 void jeep_draw_race(const Race* r, const RoadFrame* f, int shake) {
     static const s8 jolt[4] = {0, -1, -2, -1};
     int frame = JEEP_STRAIGHT;
     int y = JEEP_FOOT + shake;
-    u16 flags = r->braking ? SPRITE_PALETTE(PAL_JEEP_BRAKING) : 0;
     if (r->car_state == CAR_CRASHED) {
         if (r->crash_timer <= CRASH_GONE && !r->over)
             return;
@@ -204,13 +220,18 @@ void jeep_draw_race(const Race* r, const RoadFrame* f, int shake) {
         int e = CAR_CRASH_FRAMES - r->crash_timer;
         int pose = ((e * (SPIN_SPAN - e)) >> SPIN_SHIFT) & 3;
         frame = pose_frame[pose];
-        flags = pose == 1 ? SPRITE_FLIP_H : 0;
-    } else if (r->speed > 0 && r->steer) {
-        frame = r->steer < 0 ? JEEP_LEFT : JEEP_RIGHT;
+        u16 flags = pose == 1 ? SPRITE_FLIP_H : 0;
+        if (frame == JEEP_STRAIGHT)
+            draw_rear(f->car_x, y, frame, 0, 0, false);
+        else
+            sprite_draw(SPR_JEEP, (u8)frame, f->car_x, y, flags);
+        return;
     }
+    if (int_abs(steering) >= 3)
+        frame = steering < 0 ? JEEP_LEFT : JEEP_RIGHT;
     if (r->car_state == CAR_OFFROAD && r->speed > 0)
         y += jolt[(r->distance >> 10) & 3];
-    sprite_draw(SPR_JEEP, (u8)frame, f->car_x, y, flags);
+    draw_rear(f->car_x, y, frame, r->speed ? r->steer : 0, r->travelled, r->braking);
 }
 
 typedef struct {
@@ -223,7 +244,8 @@ static u8 next_puff; // the slot the next puff takes (the oldest)
 static u8 dust_wait; // frames until the next puff
 static s8 dust_side; // the wheel that throws it
 
-void dust_reset(void) {
+void jeep_reset(void) {
+    steering = 0;
     for (int i = 0; i < DUST_MAX; i++)
         puffs[i].age = DUST_LIFE;
     next_puff = 0;
@@ -231,7 +253,13 @@ void dust_reset(void) {
     dust_side = -1;
 }
 
-void dust_step(const Race* r, u32 ev) {
+void jeep_step(const Race* r, u32 ev) {
+    if (!r->speed || r->car_state == CAR_CRASHED)
+        steering = 0;
+    else {
+        int target = 5 * r->steer;
+        steering += (target > steering) - (target < steering);
+    }
     for (int i = 0; i < DUST_MAX; i++)
         if (puffs[i].age < DUST_LIFE)
             puffs[i].age++;
@@ -261,14 +289,18 @@ void dust_draw(const RoadFrame* f, int shake) {
         FIXED scale = (FIXED)(8 + rise) << (FX_SHIFT - 4);
         int x = f->car_x + p->side * (WHEEL_X + p->age) - DUST_SIDE / 2;
         int y = JEEP_FOOT + shake - rise - DUST_SIDE / 2 - 2;
-        int frame = p->age < DUST_LIFE / 2 ? DUST_THICK : DUST_THIN;
+        int frame = p->age * DUST_FRAMES / DUST_LIFE;
         sprite_draw_ex(SPR_DUST, (u8)frame, x, y, 0, scale, scale, 0);
     }
 }
 
-void jeep_draw_cruise(const RoadFrame* f) {
+void jeep_draw_cruise(const RoadFrame* f, FIXED distance) {
     int frame = f->curve >= FX_ONE / 2    ? JEEP_RIGHT
                 : f->curve <= -FX_ONE / 2 ? JEEP_LEFT
                                           : JEEP_STRAIGHT;
-    sprite_draw(SPR_JEEP, (u8)frame, f->car_x, JEEP_FOOT, 0);
+    draw_rear(f->car_x, JEEP_FOOT, frame,
+              frame == JEEP_LEFT    ? -1
+              : frame == JEEP_RIGHT ? 1
+                                    : 0,
+              distance, false);
 }

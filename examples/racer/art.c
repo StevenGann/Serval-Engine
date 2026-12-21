@@ -506,7 +506,6 @@ static const char* const jeep_half[JEEP_H] = {
 // The serval's head from behind, over the driver's (left) seat: its ears'
 // black backs with their white spots, and the spotted back of its head.
 #define SERVAL_ROWS 10
-#define SERVAL_X 9
 static const char* const serval_head[SERVAL_ROWS] = {
     ".KK..........KK.", "KKKK........KKKK", "KKWKK......KKWKK", "KWWWK......KWWWK",
     "KKWWKKKKKKKKWWKK", ".KKKOOssOOOOKKK.", ".KOOsOssOsOOOsK.", "KOOOsOOOOOOsOOOK",
@@ -922,10 +921,10 @@ static u32* pack(const u8* pixels, int pitch, int x0, int y0, int w, int h, u32*
 _Static_assert(ROAD_SIZE_CLASSES == 4, "OBJECT_TILES counts four size classes");
 
 // Every frame's tiles: the jeep 160, the logo 160, the countdown 80 (three
-// digits of 32x32 and GO in 64x32), FINISH and TIME UP 192, the dust 8, the
-// objects 398: 998.
+// digits of 32x32 and GO in 64x32), FINISH and TIME UP 192, dust 12,
+// driver 12, treads 8 and roadside objects 398: 1,022.
 // art_build() counts what it packs into obj_tiles_used, which stays at this.
-#define JEEP_TILES (JEEP_FRAMES * JEEP_W * JEEP_H / 64)
+#define JEEP_TILES (JEEP_FRAMES * JEEP_W * JEEP_H / 64 + DRIVER_FRAMES * 4 + TREAD_FRAMES * 2)
 #define DUST_TILES (DUST_FRAMES * DUST_SIDE * DUST_SIDE / 64)
 #define LETTER_TILES                                                                               \
     (LOGO_FRAMES * 64 * 32 / 64 + 3 * 32 * 32 / 64 + 64 * 32 / 64 +                                \
@@ -983,25 +982,65 @@ static u8 straight[JEEP_W * JEEP_H] SERVAL_EWRAM_BSS;
 static void draw_straight_jeep(void) {
     canvas_clear();
     paint_mirrored(jeep_half, JEEP_W, JEEP_H, jeep_keys);
-    paint(serval_head, SERVAL_ROWS, jeep_keys, SERVAL_X, 0);
     for (int y = 0; y < JEEP_H; y++)
         for (int x = 0; x < JEEP_W; x++)
             straight[y * JEEP_W + x] = canvas[y * CANVAS_W + x];
 }
 
 // A steering frame onto the canvas (dir -1 left, 1 right): the body leans
-// into the turn over its wheels, the cab and the serval two pixels, the tub
-// one, so the jeep seems to swing its nose in.
+// into the turn over its wheels. Compress the outside of the suspension
+// and raise the inside mirror, leaving the axle and tyres planted.
 static void lean_jeep(int dir) {
     canvas_clear();
     for (int y = 0; y < JEEP_H; y++) {
-        int shift = dir * (y < 13 ? 2 : y < 24 ? 1 : 0);
+        int shift = dir * (y < 7 ? 3 : y < 13 ? 2 : y < 24 ? 1 : 0);
         for (int x = 0; x < JEEP_W; x++) {
-            u8 c = straight[y * JEEP_W + x];
+            int roll = x < 16 ? dir : x >= 48 ? -dir : 0;
+            int source = y < 24 ? int_clamp(y - roll, 0, 23) : y;
+            u8 c = straight[source * JEEP_W + x];
             if (c)
                 put(x + shift, y, c);
         }
     }
+}
+
+// Separate pieces let the driver lead the turn and the tyres roll at
+// road speed without storing every combination as a full 64x32 frame.
+static u32* build_driver(u32* out) {
+    const u32* first = out;
+    for (int f = 0; f < DRIVER_FRAMES; f++) {
+        canvas_clear();
+        for (int y = 0; y < SERVAL_ROWS; y++) {
+            for (int x = 0; x < 16; x++) {
+                int dy = f == DRIVER_TURN && x >= 8 ? 1 : 0;
+                if (f == DRIVER_BRAKE)
+                    dy = y < 4 ? 2 : 1;
+                int color = key_of(jeep_keys, serval_head[y][x]);
+                if (color)
+                    put(x, y + dy, color);
+            }
+        }
+        out = pack(canvas, CANVAS_W, 0, 0, 16, 16, out);
+    }
+    sprite(SPR_DRIVER, 16, 16, DRIVER_FRAMES, PAL_JEEP, first);
+    return out;
+}
+
+static u32* build_treads(u32* out) {
+    const u32* first = out;
+    for (int phase = 0; phase < TREAD_FRAMES; phase++) {
+        canvas_clear();
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 10; x++) {
+                // Chevron ribs travel down the exposed part of the tyre.
+                int rib = (y + int_abs(2 * x - 9) / 3 + TREAD_FRAMES - phase) % TREAD_FRAMES;
+                put(x + 3, y + 3, key_of(jeep_keys, rib < 2 ? 't' : 'T'));
+            }
+        }
+        out = pack(canvas, CANVAS_W, 0, 0, 16, 8, out);
+    }
+    sprite(SPR_TREAD, 16, 8, TREAD_FRAMES, PAL_JEEP, first);
+    return out;
 }
 
 static u32* build_jeep(u32* out) {
@@ -1022,7 +1061,7 @@ static u32* build_jeep(u32* out) {
     sprite(SPR_JEEP, JEEP_W, JEEP_H, JEEP_FRAMES, PAL_JEEP, first);
     sprites[SPR_JEEP].origin_x = JEEP_W / 2;
     sprites[SPR_JEEP].origin_y = JEEP_H - 1;
-    return out;
+    return build_treads(build_driver(out));
 }
 
 // Half of a checkpoint's post: a pole banded red and white, two bands of
@@ -1127,10 +1166,10 @@ static u32* build_objects(u32* out) {
 }
 
 // The dust: three overlapping balls, lit from the top left. Thick, solid
-// pale earth; thin, every other pixel, a little bigger.
+// pale earth, then a wider cloud and finally scattered grains.
 static void draw_dust(int frame) {
     static const s8 balls[3][2] = {{5, 10}, {10, 9}, {8, 6}};
-    int r = frame == DUST_THICK ? 4 : 5;
+    int r = 4 + frame;
     for (int y = 0; y < DUST_SIDE; y++) {
         for (int x = 0; x < DUST_SIDE; x++) {
             int in = 0;
@@ -1142,7 +1181,10 @@ static void draw_dust(int frame) {
                 continue;
             if (frame == DUST_THICK) // C cream, H and E: pale earth, light to dark
                 put(x, y, x + y < 11 ? 13 : x + y < 18 ? 9 : 8);
-            else if ((x + y) & 1)
+            else if (frame == DUST_FADE) {
+                if ((x * 3 + y * 5 + x * y) % 11 < 2)
+                    put(x, y, 9);
+            } else if ((x + y) & 1)
                 put(x, y, x + y < 16 ? 13 : 9);
         }
     }

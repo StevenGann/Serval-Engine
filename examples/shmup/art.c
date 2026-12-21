@@ -100,26 +100,40 @@ static const u16 bg_palettes[BANK_COUNT][16] = {
 // Frames side by side, one row of pixels per line:
 // clang-format off
 
-// The player's ship, the Caracal, facing up, with tufted fins like a
-// caracal's ears. Frames: level (two flame lengths), banking right (two flame
-// lengths; flipped for banking left). PAL_PLAYER.
-static const char* const ship_art[] = {
-    ".......11......." ".......11......." ".......11......." ".......11.......",
-    "......1551......" "......1551......" "......1541......" "......1541......",
-    "......1441......" "......1441......" ".....15441......" ".....15441......",
-    ".1...147741...1." ".1...147741...1." ".1...147731....." ".1...147731.....",
-    ".91..157741..19." ".91..157741..19." ".91..157731..1.." ".91..157731..1..",
-    ".891.136631.198." ".891.136631.198." ".891.146621.19.." ".891.146621.19..",
-    ".89311344311398." ".89311344311398." ".8941134321191.." ".8941134321191..",
-    "1944334554334491" "1944334554334491" "19544445433381.." "19544445433381..",
-    "1854433443344581" "1854433443344581" "18544434432291.." "18544434432291..",
-    "1433213443122341" "1433213443122341" "15433134321231.." "15433134321231..",
-    "1322112332112231" "1322112332112231" "14321123321221.." "14321123321221..",
-    "121..14AA41..121" "121..14AA41..121" "131..14AA41.11.." "131..14AA41.11..",
-    "11...1ABBA1...11" "11...1ABBA1...11" "11...1ABBA1....." "11...1ABBA1.....",
-    ".....1ABBA1....." "......ABBA......" ".....1ABBA1....." "......ABBA......",
-    "......1AA1......" ".......AA......." "......1AA1......" ".......AA.......",
-    ".......11......." "................" ".......11......." "................",
+// Caracal: level, rolling right and fully banked. Keep the nose on
+// the firing axis. The raised wing catches light as the far wing folds.
+static const char* const ship_hull[] = {
+    ".......11......." ".......11......." ".......11.......",
+    "......1551......" "......1541......" "......1551......",
+    "......1441......" ".....15441......" ".....14541......",
+    ".1...147741...1." ".1...147731....." ".1...15771......",
+    ".91..157741..19." ".91..157731..1.." ".91..147731.....",
+    ".891.136631.198." ".891.146621.19.." ".891.146621.....",
+    ".89311344311398." ".8941134321191.." ".8941134321.....",
+    "1944334554334491" "19544445433381.." "1955444543211...",
+    "1854433443344581" "18544434432291.." "18544334432391..",
+    "1433213443122341" "15433134321231.." "15433134321281..",
+    "1322112332112231" "14321123321221.." "1432112332111...",
+};
+
+// Five lower rows per bank angle. The nozzle brightens before the
+// plume extends, then the hot core breaks up as it recedes.
+static const char* const ship_tail[] = {
+    "121..14AA41..121" "121..14BB41..121" "121..15BB51..121" "121..14AA41..121",
+    "12...1ABBA1...21" "12...1BCCB1...21" "12...ABCCBA...21" "12...1ABBA1...21",
+    "......1AA1......" "......ABBA......" ".....1ABBA1....." "......ABBA......",
+    "................" ".......AA......." "......ABBA......" ".......AA.......",
+    "................" "................" ".......AA......." "........A.......",
+    "131..14AA41..1.." "131..14BB41..1.." "131..15BB51..1.." "131..14AA41..1..",
+    "13...1ABBA1....." "13...1BCCB1....." "13...ABCCBA....." "13...1ABBA1.....",
+    "......1AA1......" "......ABBA......" ".....1ABBA1....." "......ABBA......",
+    "................" ".......AA......." "......ABBA......" ".......AA.......",
+    "................" "................" ".......AA......." "........A.......",
+    "131..14AA41....." "131..14BB41....." "131..15BB51....." "131..14AA41.....",
+    "13...1ABBA1....." "13...1BCCB1....." "13...ABCCBA....." "13...1ABBA1.....",
+    "......1AA1......" "......ABBA......" ".....1ABBA1....." "......ABBA......",
+    "................" ".......AA......." "......ABBA......" ".......AA.......",
+    "................" "................" ".......AA......." "........A.......",
 };
 
 // The player's shots: twin bolt, heavy twin bolt (full power), needle (the
@@ -160,25 +174,24 @@ static const char* const icons_art[] = {
     "........" "........",
 };
 
-// The dart, a small fighter flying down (mirrored): wings back, wings
-// raised. PAL_ENEMY; the carrier uses the same art with PAL_CARRIER.
+// Darts and carriers: sweep the wings down around a fixed fuselage.
 static const char* const dart_art[] = {
-    "1......." "........",
-    "41......" "........",
-    "341....." "1.......",
-    "2341...1" "41.....1",
-    "12341.13" "341...13",
-    ".1234134" "2341.134",
-    "..123413" "..123413",
-    ".1234134" "..234134",
-    ".1432344" "..432344",
-    ".1321788" "..321788",
-    ".1211799" "..211799",
-    ".11.1755" ".11.1755",
-    ".....156" ".....156",
-    ".....123" ".....123",
-    "......12" "......12",
-    ".......1" ".......1",
+    "1......." "........" "........" "........",
+    "41......" "1......." "........" "........",
+    "341....." "41......" "........" "........",
+    "2341...1" "341....1" "1......1" ".......1",
+    "12341.13" "2341..13" "41....13" "......13",
+    ".1234134" "12341134" "341..134" "11...134",
+    "..123413" ".1234413" "23411413" "44111413",
+    ".1234134" "..234134" "12344134" "33444134",
+    ".1432344" ".1432344" ".1432344" "12332344",
+    ".1321788" ".1321788" "..321788" ".1121788",
+    ".1211799" ".1211799" "..211799" "...11799",
+    ".11.1755" ".11.1755" "..1.1755" "....1755",
+    ".....156" ".....156" ".....156" ".....156",
+    ".....123" ".....123" ".....123" ".....123",
+    "......12" "......12" "......12" "......12",
+    ".......1" ".......1" ".......1" ".......1",
 };
 
 // Sparks: a bright cross fading to a red dot. PAL_FIRE.
@@ -280,14 +293,14 @@ static const char* const gun_art[] = {
 
 // The ship's muzzle flash, drawn for a moment after each volley. PAL_PLAYER.
 static const char* const muzzle_art[] = {
-    "...AA...",
-    "..ABBA..",
-    ".ABCCBA.",
-    "ABC55CBA",
-    ".ABCCBA.",
-    "..ABBA..",
-    "...AA...",
-    "........",
+    "...AA..." "...BB..." "........",
+    "..ABBA.." "...CC..." "...A....",
+    ".ABCCBA." "..B55B.." "...B....",
+    "ABC55CBA" "AB5555BA" ".ABCBA..",
+    ".ABCCBA." "..B55B.." "...B....",
+    "..ABBA.." "...CC..." "....A...",
+    "...AA..." "...BB..." "........",
+    "........" "........" "........",
 };
 
 // clang-format on
@@ -806,25 +819,26 @@ static const char box_map[14][26 + 1] = {
 // --- Conversion ----------------------------------------------------------------
 
 // Where each picture's tiles go in the sprite tile buffer (in tiles).
-#define T_SHIP 0      // 4 frames of 16x16
-#define T_SHOT 16     // 3 frames of 8x8
-#define T_HITBOX 19   // 8x8
-#define T_ICONS 20    // 2 of 8x8
-#define T_DART 22     // 2 frames of 16x16
-#define T_SPINNER 30  // 16x16
-#define T_GUNSHIP 34  // 32x32
-#define T_TURRET 50   // 2 frames of 16x16
-#define T_BULLET 58   // 2 frames of 8x8
-#define T_SPARK 60    // 3 frames of 8x8
-#define T_BOOM 63     // 5 frames of 16x16
-#define T_ITEMS 83    // 4 frames of 16x16: power (2), bomb (2)
-#define T_BOSS 99     // 64x64
-#define T_POD 163     // 32x32
-#define T_DOME 179    // 32x32
-#define T_BARRELS 195 // 2 frames of 32x16
-#define T_RING 211    // 4 frames of 32x32
-#define T_MUZZLE 275  // 8x8
-#define SPRITE_TILES 276
+// Offsets follow the packed frame sizes, in 8x8 tiles.
+#define T_SHIP 0
+#define T_SHOT (T_SHIP + 4 * SHIP_FRAMES)
+#define T_HITBOX (T_SHOT + 3)
+#define T_ICONS (T_HITBOX + 1)
+#define T_DART (T_ICONS + 2)
+#define T_SPINNER (T_DART + 4 * 4)
+#define T_GUNSHIP (T_SPINNER + 4)
+#define T_TURRET (T_GUNSHIP + 16)
+#define T_BULLET (T_TURRET + 8)
+#define T_SPARK (T_BULLET + 2)
+#define T_BOOM (T_SPARK + 3)
+#define T_ITEMS (T_BOOM + 20)
+#define T_BOSS (T_ITEMS + 16)
+#define T_POD (T_BOSS + 64)
+#define T_DOME (T_POD + 16)
+#define T_BARRELS (T_DOME + 16)
+#define T_RING (T_BARRELS + 16)
+#define T_MUZZLE (T_RING + 64)
+#define SPRITE_TILES (T_MUZZLE + MUZZLE_FRAMES)
 
 // Background tiles, in tileset order.
 #define PANEL_TILES 29 // panel_art's distinct tiles
@@ -915,7 +929,8 @@ static const SpritePiece cannon_pieces[] = {
     {.x = 24, .sprite = SPR_BARRELS, .frame = 1},
 };
 
-static const u8 dart_times[] = {6, 6};
+static const u8 dart_order[] = {0, 1, 2, 3, 2, 1};
+static const u8 dart_times[] = {5, 2, 2, 4, 2, 2};
 static const u8 spark_times[] = {4, 4, 4};      // SPARK_FRAMES in all
 static const u8 boom_times[] = {3, 4, 4, 4, 5}; // BOOM_FRAMES in all
 static const u8 item_times[] = {10, 10};
@@ -928,7 +943,7 @@ static const u8 ring_times[] = {3, 4, 5, 6}; // RING_FRAMES in all
 static const SpriteAsset sprites[SPRITE_COUNT] = {
     [SPR_SHIP] = {.size = SPRITE_16x16,
                   .tiles = sprite_tiles + T_SHIP * 8,
-                  .frame_count = 4,
+                  .frame_count = SHIP_FRAMES,
                   .palette_slot = PAL_PLAYER,
                   .origin_x = 6,
                   .origin_y = 6}, // hitbox 4 x 4
@@ -950,7 +965,9 @@ static const SpriteAsset sprites[SPRITE_COUNT] = {
                        .palette_slot = PAL_PLAYER},
     [SPR_DART] = {.size = SPRITE_16x16,
                   .tiles = sprite_tiles + T_DART * 8,
-                  .frame_count = 2,
+                  .frame_count = 4,
+                  .frame_order = dart_order,
+                  .order_length = sizeof dart_order,
                   .frame_times = dart_times,
                   .palette_slot = PAL_ENEMY,
                   .origin_x = 2,
@@ -1037,6 +1054,7 @@ static const SpriteAsset sprites[SPRITE_COUNT] = {
                   .origin_y = 15}, // hitbox 2 x 2
     [SPR_MUZZLE] = {.size = SPRITE_8x8,
                     .tiles = sprite_tiles + T_MUZZLE * 8,
+                    .frame_count = MUZZLE_FRAMES,
                     .palette_slot = PAL_PLAYER,
                     .origin_x = 4,
                     .origin_y = 4},
@@ -1072,7 +1090,7 @@ const SpriteAsset* const sprite_table[SPRITE_COUNT] = {
     [SPR_CANNON] = &sprites[SPR_CANNON],
 };
 
-// One group: 276 tiles. The white "hit" flash, the boss's red phase and the
+// One group: SPRITE_TILES tiles. The white "hit" flash, the boss's red phase and the
 // orange carrier are the same sprites drawn with another of the group's
 // palettes (SPRITE_PALETTE), not copies of their tiles.
 const SpriteGroup sprite_group = {
@@ -1363,11 +1381,28 @@ const Color* art_sky(u32 sky) {
 
 void art_build(void) {
     u32* s = sprite_tiles;
-    convert(s + T_SHIP * 8, ship_art, 16, 16, 0, 4, false, 64);
+    // Compose each frame at boot. Terminate the rows for convert's
+    // debug width check, just like the ASCII art below.
+    char pixels[16][17] = {0};
+    const char* rows[16];
+    for (int y = 0; y < 16; y++)
+        rows[y] = pixels[y];
+    for (int bank = 0; bank < SHIP_BANKS; bank++) {
+        for (int y = 0; y < 11; y++)
+            for (int x = 0; x < 16; x++)
+                pixels[y][x] = ship_hull[y][bank * 16 + x];
+        for (int jet = 0; jet < JET_FRAMES; jet++) {
+            for (int y = 0; y < 5; y++)
+                for (int x = 0; x < 16; x++)
+                    pixels[11 + y][x] = ship_tail[bank * 5 + y][jet * 16 + x];
+            int tile = T_SHIP + 4 * (bank * JET_FRAMES + jet);
+            convert(s + tile * 8, rows, 16, 16, 0, 1, false, 16);
+        }
+    }
     convert(s + T_SHOT * 8, shot_art, 8, 8, 0, 3, false, 24);
     convert(s + T_HITBOX * 8, hitbox_art, 8, 8, 0, 1, false, 8);
     convert(s + T_ICONS * 8, icons_art, 8, 8, 0, 2, false, 16);
-    convert(s + T_DART * 8, dart_art, 16, 16, 0, 2, true, 16);
+    convert(s + T_DART * 8, dart_art, 16, 16, 0, 4, true, 32);
     convert(s + T_SPINNER * 8, spinner_art, 16, 16, 0, 1, false, 16);
     convert(s + T_GUNSHIP * 8, gunship_art, 32, 32, 0, 1, false, 32);
     convert(s + T_TURRET * 8, turret_art, 16, 16, 0, 2, false, 32);
@@ -1380,7 +1415,7 @@ void art_build(void) {
     convert(s + T_DOME * 8, dome_art, 32, 32, 0, 1, false, 32);
     convert(s + T_BARRELS * 8, barrels_art, 32, 16, 0, 2, false, 64);
     convert(s + T_RING * 8, ring_art, 32, 32, 0, 4, false, 128);
-    convert(s + T_MUZZLE * 8, muzzle_art, 8, 8, 0, 1, false, 8);
+    convert(s + T_MUZZLE * 8, muzzle_art, 8, 8, 0, MUZZLE_FRAMES, false, 8 * MUZZLE_FRAMES);
 
     u32* b = bg_tiles; // tile 0 stays blank
     convert(b + BT_STARS * 8, stars_art, 8, 8, 0, 6, false, 48);

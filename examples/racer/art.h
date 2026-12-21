@@ -84,12 +84,14 @@ enum {
 };
 
 enum {
-    SPR_JEEP,  // the player's jeep: JEEP_* frames
-    SPR_LOGO,  // 64x32: LOGO_FRAMES pieces of "SAVANNA RUN"
-    SPR_DIGIT, // 32x32: "1", "2", "3" (frame n - 1 is n)
-    SPR_GO,    // 64x32: "GO"
-    SPR_WORDS, // 64x32: WORD_PIECES pieces of "FINISH", then of "TIME UP"
-    SPR_DUST,  // 16x16: a puff of dust, DUST_THICK then DUST_THIN
+    SPR_JEEP,   // the player's jeep: JEEP_* frames
+    SPR_DRIVER, // the serval looks into the turn
+    SPR_TREAD,  // shared between both rear wheels
+    SPR_LOGO,   // 64x32: LOGO_FRAMES pieces of "SAVANNA RUN"
+    SPR_DIGIT,  // 32x32: "1", "2", "3" (frame n - 1 is n)
+    SPR_GO,     // 64x32: "GO"
+    SPR_WORDS,  // 64x32: WORD_PIECES pieces of "FINISH", then of "TIME UP"
+    SPR_DUST,   // 16x16: a puff of dust dispersing
     SPR_OBJECTS,
     SPRITE_COUNT = SPR_OBJECTS + OBJECTS * ROAD_SIZE_CLASSES,
 };
@@ -112,8 +114,11 @@ enum { JEEP_STRAIGHT, JEEP_LEFT, JEEP_RIGHT, JEEP_FRONT, JEEP_SIDE, JEEP_FRAMES 
 #define JEEP_W 64
 #define JEEP_H 32
 
-// The dust's frames: a fresh puff, and one thinning out.
-enum { DUST_THICK, DUST_THIN, DUST_FRAMES };
+enum { DRIVER_LEVEL, DRIVER_TURN, DRIVER_BRAKE, DRIVER_FRAMES };
+#define DRIVER_X 9
+#define TREAD_FRAMES 4
+
+enum { DUST_THICK, DUST_THIN, DUST_FADE, DUST_FRAMES };
 #define DUST_SIDE 16
 
 // The logo: SAVANNA in three 64x32 pieces side by side, RUN in two under
